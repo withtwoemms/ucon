@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`simplify()` accumulates exponents instead of overwriting them.** Two
+  factors of the same unit at different scales normalize to the same
+  `UnitFactor` key when every factor is rebased to `Scale.one`, and the write
+  assigned rather than accumulated — so a cancelling pair did not cancel and
+  whichever factor was visited last stood in for the sum (#399). `1 kWh/MWh`
+  simplified to `<0.001 1/Wh>` instead of `<0.001>`, and `1 kWh·J/MWh` to
+  `<0.001 J/Wh>` instead of `<0.001 J>`.
+
+  The defect is dimension-agnostic — `km/ms` was never affected, because those
+  two factors carry different units and so never share a key. It was silent
+  because `fold_scale()` is computed over the original factors before the
+  rebasing loop runs, so the quantity was always right and only the unit was
+  wrong; `<0.001 USD/Wh>` reads as a plausible answer. The spurious factor
+  nevertheless changed the quantity the `Number` denoted, so `simplify()`
+  returned a `Number` unequal to the one it simplified, and the dimension
+  changed with it: `Dimension(none)` became
+  `Dimension(derived(time^2/length^2*mass))`, which then refused addition
+  against the value it came from, blaming a mismatch it had manufactured.
+  Whether the canonical magnitude was visibly wrong depended on the surviving
+  factor's base-form prefactor — a surviving `W^-1` (prefactor 1) hid the
+  corruption where a surviving `Wh^-1` (3600) exposed it.
+
+  `to_base()` already accumulated over the same normalization, so the correct
+  idiom was present in the same method's neighbourhood; `simplify()` was the
+  outlier. `UnitProduct` prunes zero exponents on construction, so a fully
+  cancelling pair now yields a factorless product with no separate pruning
+  step.
+
 
 ## [2.4.3] - 2026-12-13
 

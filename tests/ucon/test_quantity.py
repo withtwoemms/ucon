@@ -560,6 +560,45 @@ class TestNumberSimplify(unittest.TestCase):
         self.assertAlmostEqual(result1.quantity, result2.quantity, places=10)
         self.assertEqual(result1.unit.shorthand, result2.unit.shorthand)
 
+    def test_simplify_cancels_same_unit_at_different_scales(self):
+        """kWh/MWh cancels to a dimensionless scalar (#399)."""
+        kWh = UnitFactor(unit=units.watt_hour, scale=Scale.kilo)
+        MWh = UnitFactor(unit=units.watt_hour, scale=Scale.mega)
+        result = Number(1.0, UnitProduct({kWh: 1.0, MWh: -1.0})).simplify()
+        self.assertAlmostEqual(result.quantity, 0.001, places=12)
+        self.assertEqual(len(result.unit.factors), 0)
+
+    def test_simplify_keeps_the_surviving_factor_of_a_partial_cancellation(self):
+        """kWh*J/MWh cancels the energy pair and keeps the joule (#399)."""
+        kWh = UnitFactor(unit=units.watt_hour, scale=Scale.kilo)
+        MWh = UnitFactor(unit=units.watt_hour, scale=Scale.mega)
+        joule = UnitFactor(unit=units.joule, scale=Scale.one)
+        result = Number(1.0, UnitProduct({kWh: 1.0, joule: 1.0, MWh: -1.0})).simplify()
+        self.assertAlmostEqual(result.quantity, 0.001, places=12)
+        self.assertEqual(result.unit.shorthand, "J")
+
+    def test_simplify_preserves_canonical_magnitude_across_a_cancellation(self):
+        """simplify() does not change the quantity a Number denotes (#399)."""
+        kWh = UnitFactor(unit=units.watt_hour, scale=Scale.kilo)
+        MWh = UnitFactor(unit=units.watt_hour, scale=Scale.mega)
+        joule = UnitFactor(unit=units.joule, scale=Scale.one)
+        for label, product in (
+            ("bare pair", UnitProduct({kWh: 1.0, MWh: -1.0})),
+            ("pair plus joule", UnitProduct({kWh: 1.0, joule: 1.0, MWh: -1.0})),
+            ("pair that sums rather than cancels", UnitProduct({kWh: 1.0, MWh: 1.0})),
+        ):
+            with self.subTest(product=label):
+                original = Number(1.0, product)
+                simplified = original.simplify()
+                self.assertAlmostEqual(
+                    original.canonical_magnitude,
+                    simplified.canonical_magnitude,
+                    places=12,
+                )
+                self.assertEqual(
+                    original.unit.dimension, simplified.unit.dimension
+                )
+
 
 class TestInformationDimension(unittest.TestCase):
     """Tests for Dimension.information and information units (bit, byte)."""

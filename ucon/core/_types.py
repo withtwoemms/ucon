@@ -2332,11 +2332,14 @@ class Number:
         # Compute the combined scale factor
         scale_factor = self.unit.fold_scale()
 
-        # Create new unit with all factors at Scale.one
+        # Create new unit with all factors at Scale.one. Two factors of the
+        # same unit at different scales normalize to the same key, so their
+        # exponents must accumulate -- assigning would let the last one visited
+        # stand in for the sum and leave a cancelling pair uncancelled.
         base_factors: dict[UnitFactor, float] = {}
         for factor, exp in self.unit.factors.items():
             base_factor = UnitFactor(unit=factor.unit, scale=Scale.one)
-            base_factors[base_factor] = exp
+            base_factors[base_factor] = base_factors.get(base_factor, 0.0) + exp
 
         base_unit = UnitProduct(base_factors)
 
