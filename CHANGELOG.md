@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+
+## [2.4.3] - 2026-12-13
+
 ### Deprecated
 
 - **Rung one of the linear-ratio retirement.** `fraction`, `percent`,
