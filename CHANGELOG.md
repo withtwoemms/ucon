@@ -37,6 +37,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   information family is `bit` plus `byte = Scale.of(2, 3)`, a scaling, leaving
   slot 8's membership claim unsupported until `nat` and `hartley` ship.
 
+  The ADR states the four questions it answers and grounds them in the
+  literature. The diagnosis is established prior art — the SI Brochure §2.2.3
+  concedes that a counting unit "cannot be described as a derived unit expressed
+  in terms of the base units of the SI"; NIST TN 1943 §6.2 observes it is
+  "plainly impossible to catalog every possible counting unit"; and a CCU
+  delegate's workshop paper holds that for quantities of unit one, dimensional
+  analysis "gives little (or no) added value". What the ADR adds is that the
+  count part is an *algebra* rather than a taxonomy, and that its membership test
+  is decidable. The three alternative routes the field has taken were built in
+  ucon and measured: a single base column for counted entities — mp-units'
+  `dim_currency` — still admits `100 USD + 50 EUR` as `<150.0 USD>` here, because
+  ucon guards addition on the dimension while mp-units guards it on the C++ unit
+  type.
+
 
 ## [2.4.4] - 2026-12-13
 
