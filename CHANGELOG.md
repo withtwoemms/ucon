@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **ADR 014 proposed: counting is not measuring.** [ADR 013](docs/internal/decisions/013-the-vector-is-the-only-carrier.md)
+  routed `currency` to a ninth basis component. Measured, that installs a
+  dimension whose canonical units do not interconvert — the one property every
+  other dimension has — and 013 concedes the non-convertibility in its own text.
+  Its admission criterion also does not close: every independent countable
+  passes independence-plus-a-total-algebra, without bound.
+
+  [ADR 014](docs/internal/decisions/014-counting-is-not-measuring.md)
+  (*Counting is not measuring*, Proposed) makes a dimension a **pair** — a
+  fixed-width metric vector beside a sparse count signature over an open label
+  set. Both are free commutative groups, so both are total under `×`, `÷` and
+  `**` and compose independently; neither is a tag. The open label set is what
+  forces a second part: a basis column imposes a fixed width on an unbounded
+  set. Currency becomes a count label, which refuses `100 USD + 50 EUR` in
+  stratum 1 with no `base_form` and no chart-stratum signature check, and keeps
+  `usd` through `kWh × USD/MWh` without composing kinds. 013's §1 independence
+  veto, §4 and §5 are retained unchanged, and 013 is superseded only in part.
+
+  The membership test rests on a **conversion taxonomy** separating scaling
+  (same label, a radix power — present in both parts, so it sorts nothing),
+  restandardization (a second standard at a non-radix constant — the metric
+  part only), and contingent bridging (empirical and dated — a context edge).
+  `bushel → apple` and `USD → EUR` land in the same mechanism for the same
+  reason. Two consequences are recorded: `Scale` admits only bases 2 and 10, so
+  `dozen`, `gross`, `score` and `ream` are inexpressible; and the shipped
+  information family is `bit` plus `byte = Scale.of(2, 3)`, a scaling, leaving
+  slot 8's membership claim unsupported until `nat` and `hartley` ship.
+
 
 ## [2.4.4] - 2026-12-13
 

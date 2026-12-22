@@ -1,6 +1,7 @@
 # 013 — The vector is the only carrier
 
 **Status:** Proposed (2026-10-15); corrections from a five-perspective adversarial review incorporated 2026-10-17; **§2's `Scale` member count superseded 2026-11-22** — see [§Amendment](#amendment-2026-11-22)
+**Superseded by:** [014](014-counting-is-not-measuring.md) **in part** — the §2 disposition of `currency` and `count`, and the §3 *absorption* route, are replaced by a count signature beside the metric vector; §1's independence veto, §4 and §5 are retained there unchanged.
 **Supersedes:** [`005-pseudo-dimension-tuple-values.md`](005-pseudo-dimension-tuple-values.md) in full;
 [`011-currency-kinds-and-contexts.md`](011-currency-kinds-and-contexts.md) in full (its context and
 arrival machinery is re-adopted in [§5](#5-re-adopted-from-011));
