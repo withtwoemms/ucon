@@ -1,6 +1,8 @@
 # 014 — Counting is not measuring
 
-**Status:** Proposed (2026-12-22)
+**Status:** **Accepted (2026-12-24)** — proposed 2026-12-22; grounded in the literature and the
+alternative routes measured 2026-12-23; the metric basis closed at seven and `information` demoted
+2026-12-24, which is the revision acceptance covers.
 **Supersedes:** [`013-the-vector-is-the-only-carrier.md`](013-the-vector-is-the-only-carrier.md) **in part** —
 its §2 disposition rule for `currency` and `count`, and the §3 *absorption* route in full. 013's §1
 independence veto, §4 *kinds compose*, and §5 re-adopted context machinery are **retained unchanged**
@@ -598,5 +600,13 @@ still becomes kinds on unity, by routes 013 settled and this ADR leaves untouche
 | v3.0.0 | the count signature; the basis rename; **`information` demoted and the basis narrowed to seven**; `nat` and `hartley` as count-part units; `ratio` → `Scale`; angle family → kinds on unity; `FORMAT_VERSION` 2.0 carries the pair and reads eight-wide vectors. `Scale` over arbitrary integer bases is wanted here but no longer gates the rule (§7.3). |
 | v3.2.0 | unchanged — composing kinds (013 §4) remains wanted for same-signature refinement; it is no longer on #321's path. |
 
-The ROADMAP rows for v2.6.0 and v3.0.0 are **not** rewritten by this ADR's commit. They are rewritten
-when this ADR is accepted.
+The ROADMAP rows for v2.6.0 and v3.0.0 are rewritten by this ADR's acceptance (2026-12-24), and no
+longer carry pointers.
+
+**One consequence lands earlier than v2.6.0.** v2.4.3 held the count units — `each`, `flop`, `op`,
+`instruction`, `cycle`, `request`, `event` — out of deprecation rung one because "their migration
+targets are kinds on unity and the transform stratum, which land at v3.2.0, and a warning that
+cannot name a path a caller can take is noise." §4 moves that target: `count` dissolves and `each`
+becomes a count label rather than a kind on unity, landing at v3.0.0. The path those units lacked now
+exists one major sooner, so they become eligible for rung two at **v2.5.0** under the rule as
+written. That is this ADR's only effect on the next release.

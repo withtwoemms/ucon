@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **ADR 014 proposed: counting is not measuring.** [ADR 013](docs/internal/decisions/013-the-vector-is-the-only-carrier.md)
+- **ADR 014 accepted: counting is not measuring.** [ADR 013](docs/internal/decisions/013-the-vector-is-the-only-carrier.md)
   routed `currency` to a ninth basis component. Measured, that installs a
   dimension whose canonical units do not interconvert — the one property every
   other dimension has — and 013 concedes the non-convertibility in its own text.
@@ -80,6 +80,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   basis, and astropy reports `physical_type: unknown` for any labelled quantity
   including its own `ct` and `photon`. No system installable today holds the
   metric basis at seven and carries counting in a second algebra.
+
+  **Accepted 2026-12-24.** The ROADMAP rows for v2.6.0 and v3.0.0 are rewritten
+  rather than carrying pointers: v2.6.0 keeps only the chart-stratum half —
+  self-referential `base_form`s so cents work — plus #323 and a loadable `fx`
+  package, and stops being a 3.0.0 prerequisite; v3.0.0 narrows the metric basis
+  to seven instead of renaming it, since a basis without `information` is
+  genuinely SI. **One consequence reaches the next release:** v2.4.3 held the
+  count units (`each`, `flop`, `op`, `instruction`, `cycle`, `request`, `event`)
+  out of deprecation rung one because their migration target was kinds on unity
+  at v3.2.0 and "a warning that cannot name a path a caller can take is noise".
+  Those units are count labels landing at v3.0.0, so the path exists a major
+  sooner and they join rung two at v2.5.0. [ADR 013](docs/internal/decisions/013-the-vector-is-the-only-carrier.md)
+  is superseded in part, and its §3 premise that the basis is already
+  SI-plus-one no longer holds.
 
 
 ## [2.4.4] - 2026-12-13
