@@ -91,9 +91,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   out of deprecation rung one because their migration target was kinds on unity
   at v3.2.0 and "a warning that cannot name a path a caller can take is noise".
   Those units are count labels landing at v3.0.0, so the path exists a major
-  sooner and they join rung two at v2.5.0. [ADR 013](docs/internal/decisions/013-the-vector-is-the-only-carrier.md)
+  sooner and they enter the ladder at v2.5.0 — at rung one (#405), not rung
+  two, since v2.4.3 held them out of rung one entirely and a rung cannot be
+  skipped; they reach `DeprecationWarning` at v2.7.0. [ADR 013](docs/internal/decisions/013-the-vector-is-the-only-carrier.md)
   is superseded in part, and its §3 premise that the basis is already
   SI-plus-one no longer holds.
+
+- **v2.5.0 characterized and its issues filed.** The release had no milestone and
+  no issues attached; its contents existed only as ROADMAP prose. Six issues now
+  carry it: rung two for the six linear-ratio units (#404), rung one for the three
+  cohorts v2.4.3 held out (#405), the ten absent SI prefixes as named `Scale`
+  members (#406), scales on unity dropped in rendering (#407), and the two
+  `angular_velocity` issues carried from v2.4.0 (#344, #348). Nothing in the
+  release changes behaviour.
+
+  Measuring the ROADMAP row's three candidates corrected two of them. **The row
+  claimed "this row carries rung two only";** v2.4.3's rung one covered only six
+  units, so the logarithmic ratios, the pseudo-dimension tags and the count units
+  must enter at rung one here — which is what the v2.7.0 row ("`DeprecationWarning`
+  for anything that entered the ladder at v2.5.0") already assumed. **The row also
+  located the unity-scale rendering defect in the unnamed-scale case;** it is not
+  there. `Number(50.0, UnitFactor(one, Scale.of(10, -4)))` renders `<50.0 10^-4>`
+  correctly, and the scale is lost one layer up in `UnitProduct`, identically for
+  named prefixes: centi, milli, micro and `10^-4` on unity all render `<50.0>`
+  while `to_base()` returns `0.5`, `0.05`, `5e-05` and `0.005`. The ten absent
+  prefixes were confirmed as stated — `Scale` has 21 named members and all ten of
+  `quetta` through `quecto` are missing.
+
+- `Number.to_base()` raises `AttributeError: 'UnitFactor' object has no attribute
+  'base_form'` for any `Number` whose unit is a bare `UnitFactor`, including
+  `Number(50.0, UnitFactor(meter, Scale.centi))`, while `str()` on the same object
+  returns `<50.0 cm>`. Reachable only by hand-constructing the factor, since
+  `parse_unit` yields a `UnitProduct`, but `UnitFactor` is public. Filed as #408,
+  unmilestoned.
 
 
 ## [2.4.4] - 2026-12-13
