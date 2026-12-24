@@ -27,15 +27,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `usd` through `kWh × USD/MWh` without composing kinds. 013's §1 independence
   veto, §4 and §5 are retained unchanged, and 013 is superseded only in part.
 
-  The membership test rests on a **conversion taxonomy** separating scaling
-  (same label, a radix power — present in both parts, so it sorts nothing),
-  restandardization (a second standard at a non-radix constant — the metric
-  part only), and contingent bridging (empirical and dated — a context edge).
-  `bushel → apple` and `USD → EUR` land in the same mechanism for the same
-  reason. Two consequences are recorded: `Scale` admits only bases 2 and 10, so
-  `dozen`, `gross`, `score` and `ream` are inexpressible; and the shipped
-  information family is `bit` plus `byte = Scale.of(2, 3)`, a scaling, leaving
-  slot 8's membership claim unsupported until `nat` and `hartley` ship.
+  A **conversion taxonomy** separates scaling (same label, a radix power),
+  restandardization (a second standard at a non-radix constant) and contingent
+  bridging (empirical and dated — a context edge). `bushel → apple` and
+  `USD → EUR` land in the same mechanism for the same reason. None of the three
+  sorts families: scaling and restandardization are both present in the count
+  part — `nat = log₂e × bit` is a second standard over a count label, carried on
+  `Unit.base_form`, which never touches `Dimension`.
+
+  **The metric part is therefore closed by enumeration, not by a test.** It is
+  the seven SI base quantities, held by convention rather than derived; nothing
+  joins it; every family surviving 013's independence veto that is not one of the
+  seven is a count label. `information` is not one of the seven, so it leaves the
+  basis: the shipped family is `bit` plus `byte = Scale.of(2, 3)`, a scaling, and
+  NIST TN 1943 Figure 3 independently places `Bit` under `Count 1`. `nat` and
+  `hartley` still ship, as count-part units with `base_form` prefactors `log₂e`
+  and `log₂10`, so nothing becomes unexpressible. The basis narrows from eight
+  components to seven, which is the ADR's largest migration — every serialized
+  dimension vector has eight entries and `FORMAT_VERSION` 2.0 must read the old
+  form. The mole keeps its base status; retiring it is deferred to a successor
+  ADR. `Scale` over arbitrary integer bases is downgraded from required to
+  wanted, since enumeration asks nothing of `Scale`.
 
   The ADR states the four questions it answers and grounds them in the
   literature. The diagnosis is established prior art — the SI Brochure §2.2.3
@@ -43,13 +55,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in terms of the base units of the SI"; NIST TN 1943 §6.2 observes it is
   "plainly impossible to catalog every possible counting unit"; and a CCU
   delegate's workshop paper holds that for quantities of unit one, dimensional
-  analysis "gives little (or no) added value". What the ADR adds is that the
-  count part is an *algebra* rather than a taxonomy, and that its membership test
-  is decidable. The three alternative routes the field has taken were built in
-  ucon and measured: a single base column for counted entities — mp-units'
-  `dim_currency` — still admits `100 USD + 50 EUR` as `<150.0 USD>` here, because
-  ucon guards addition on the dimension while mp-units guards it on the C++ unit
-  type.
+  analysis "gives little (or no) added value". Per-label counting units are prior
+  art too: Mohr & Phillips, *Dimensionless units in the SI* (Metrologia 52, 2015)
+  Table III proposes exactly that, and its eq. (30) keeps two labels in one ratio.
+  The three alternative routes the field has taken were built in ucon and
+  measured: a single base column for counted entities — mp-units' `dim_currency`
+  — still admits `100 USD + 50 EUR` as `<150.0 USD>` here, because ucon guards
+  addition on the dimension while mp-units guards it on the C++ unit type.
+
+  What the ADR adds is that the count part is an *algebra* rather than a
+  taxonomy, and that the metric basis is closed while the extensible part is not
+  the basis. It also answers the objection that stopped the field. Quincey's
+  comment on Mohr & Phillips holds that per-label symbols would "require
+  international agreement" and become "unworkable" — correct, and measured here
+  to be a property of representing a label as a *basis column*: two parties who
+  agree on the symbol `photon` still raise `BasisMismatch` when their column sets
+  differ, because a column is positional. A free commutative group over labels
+  has no column set to agree on, composes over the union of keys, and serializes
+  the label into the value rather than the schema. QUDT and Pint are that
+  objection realized; this ADR is not in their category. Measured across the
+  installable field, each shipped route concedes something structural: Pint's
+  dimensionless `count` retains through composition but gates nothing
+  (`1 count + 1 radian → 2 count`), its `[photon]` gates correctly but joins the
+  basis, and astropy reports `physical_type: unknown` for any labelled quantity
+  including its own `ct` and `photon`. No system installable today holds the
+  metric basis at seven and carries counting in a second algebra.
 
 
 ## [2.4.4] - 2026-12-13

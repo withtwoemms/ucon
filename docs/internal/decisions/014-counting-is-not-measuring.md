@@ -20,8 +20,12 @@ along with the SI's representation of a count.
 the unit one, and its own text concedes the difficulty: counted quantities "cannot be described
 in terms of the seven base quantities of the SI, but have the nature of a count"
 (SI Brochure, 9th ed., §2.3.3), and for them "the unit one may instead be regarded as a further
-base unit" (§2.2.3). ucon inherited the zero-vector answer as the pseudo-dimension tags.
-Measured, that answer does not survive multiplication (§5).
+base unit" (§2.2.3). ucon inherited the zero-vector answer and hung a tag beside it.
+
+**The zero vector is not the defect; the tag is.** A counted quantity genuinely has no metric
+extent, and nothing in this ADR disputes the zero vector. What fails is that the algebra does not
+read the tag: two labels cannot be multiplied at all, and a label inside a product is silently
+discarded (§5).
 
 **Q2 — What admits a family of units to the basis?** 013 answered *independence plus a total
 algebra*. That does not close: every independent countable passes it, without bound. A criterion
@@ -40,12 +44,15 @@ binds the members already seated, not only the applicants.
 **A dimension is a pair, not a vector.**
 
 ```
-Dimension = (metric vector ∈ ℚ⁸, count signature: label → exponent)
+Dimension = (metric vector ∈ ℚ⁷, count signature: label → exponent)
 ```
 
-The **metric part** is fixed-width over a closed basis whose units are alternate conventions over one
-invariant, related by constant factors. The **count part** is a sparse map over an *open* label set
-whose distinct labels are related by no factor at all.
+The **metric part** is fixed-width over a **closed** basis: the seven SI base quantities, and nothing
+else, ever. The **count part** is a sparse map over an *open* label set whose distinct labels are
+related by no factor at all.
+
+Seven, not eight: `information` leaves the basis by §2 and §3. That is a width change from what ships
+today, and it is the largest migration this ADR carries (§7.2).
 
 Both are free commutative groups. Both are therefore total under `×`, `÷` and `**`, and they compose
 independently — cancellation is per-component within each part. Neither part is a tag: there is no
@@ -59,7 +66,7 @@ usd         ÷ eur     → usd·eur⁻¹      # no factor relates them — corre
 ```
 
 **The open label set is what forces the second part to exist.** The countable cannot be enumerated.
-A ninth basis column imposes a fixed width on an unbounded set, and that — not philosophy — is the
+A further basis column imposes a fixed width on an unbounded set, and that — not philosophy — is the
 defect in the absorption route.
 
 ## 1. The conversion taxonomy
@@ -77,8 +84,15 @@ Scaling is present in **both** parts and therefore distinguishes nothing. `kilo�
 `dozen·apple ↔ apple` are the same mechanism; so is `byte ↔ bit`. `dozen` is `Scale.of(12, 1)`,
 `gross` is `Scale.of(12, 2)`, `score` is `Scale.of(20, 1)`, `ream` is `Scale.of(500, 1)`.
 
-Restandardization is present in the metric part **only**. `foot = 0.3048 × metre` is not a scale in
-any radix, which is what makes `foot` a second standard rather than a scaled `metre`.
+Restandardization is present in **both** parts, and therefore distinguishes nothing either.
+`foot = 0.3048 × metre` is not a scale in any radix, which is what makes `foot` a second standard
+rather than a scaled `metre` — and `nat = log₂e × bit`, `hartley = log₂10 × bit` are second standards
+over a *count* label by exactly that construction. Both prefactors are exact closed forms. That a
+constant is irrational says nothing about which part its family belongs to; `base_form` is a field on
+`Unit` and never touches `Dimension`.
+
+**So no conversion mechanism sorts families.** All three are present in the count part or in neither.
+This is why §2's sort is not a property of conversion at all.
 
 Contingent bridging is present in **neither** part. `bushel → apples` belongs here, not in the
 dimension stratum: a bushel is a volume, and "≈ 126 apples" depends on apple size. It is neither
@@ -98,52 +112,61 @@ Two layers, in order. The first is 013's, retained.
    false. Angle and solid angle are kinds on unity, per 013 §2. This is a veto, never a
    justification.
 
-2. **Restandardization (the sort).** A family is **metric** iff it contains two units whose ratio is
-   *not* expressible as a `Scale`. Otherwise it is one unit plus scalings, which is a count label.
+2. **Enumeration (the sort).** The metric part **is** the seven SI base quantities. Nothing joins it.
+   Every family surviving layer 1 that is not one of the seven is a count label.
+
+There is no admission procedure, because there are no applicants. Basis extension is the pathology
+this ADR is about; a rule that *sorts* candidates into the basis still concedes that some belong
+there. None do.
 
 Applied:
 
-| family | ratios present | part |
+| family | why | part |
 |---|---|---|
-| length | `0.3048`, `1609.344`, `0.0254` — no radix power | metric |
-| mass, time, current, temperature, luminous intensity | conventional standards throughout | metric |
-| **information, as the catalog ships it** | `byte/bit = 8 = Scale.of(2, 3)` | **count** |
-| **information, with `nat` or `hartley`** | `log₂e`, `log₂10` — irrational | **metric** |
-| amount of substance | decimal scalings only | count in principle; **grandfathered** (see §7) |
-| currency | no ratio exists between denominations | count |
-| `each`, `event`, `request`, `flop`, `op`, `cycle` | no second standard | count |
+| length, mass, time, current, temperature, luminous intensity | of the seven | metric |
+| amount of substance | of the seven, **by convention** — retirement deferred (§7.8) | metric |
+| **information** | not of the seven; `bit` is one unit, `nat`/`hartley` restandardize over it | **count** |
+| currency | not of the seven | count |
+| `each`, `event`, `request`, `flop`, `op`, `cycle` | not of the seven | count |
 | angle, solid angle | — | neither; vetoed at layer 1 |
 | ratio family (`percent`, `ppm`, …) | radix powers of unity | neither; dissolves to `Scale` |
 
-The test closes the slippery slope structurally. "Number of lawsuits" is not excluded by taste: it
-has no second standard, so it is a count label, and count labels require no basis column.
+The slippery slope closes by construction rather than by test. "Number of lawsuits" is not excluded
+by taste and not excluded by a criterion either: it is not one of the seven, so it is a count label,
+and count labels require no basis column and no agreement from anyone (§6.3).
+
+**The seven are held by convention, not derivation.** The SI fixed them by treaty and ucon follows.
+This ADR closes the `SI` basis; it does not close `Basis` as a type, and a future ADR arguing that
+the seven should be six — the mole's base status is contested in metrology (§6.1, §7.8) — is a
+change to the convention, not a violation of this rule.
 
 ## 3. Consequence for information
 
-Slot 8's membership claim is **not supported by the units the project distributes.** The shipped
-information family is `bit` plus one power-of-two scaling, which is structurally indistinguishable
-from `apple` plus `dozen`. `Scale.of(2, 3)` exists and renders `2^3`, so `byte` is a scaled `bit`,
-exactly as `kibibyte` is a scaled `byte`.
+**`information` leaves the basis.** By §2 it is not one of the seven, so it is a count label. This is
+the one seated member the rule unseats, and the demotion is the point rather than a casualty:
+retiring currency on a rule that information also fails, while keeping information, would be an
+inconsistency rather than a decision.
 
-Entropy is real-valued — a biased coin carries 0.81 bit — and IEC 80000-13 defines `nat` and
-`hartley` as alternate standards over it, related to the bit by irrational constants. Those are the
-units that make information metric.
+The shipped family corroborates it. Information as the catalog distributes it is `bit` plus one
+power-of-two scaling, structurally indistinguishable from `apple` plus `dozen`. `Scale.of(2, 3)`
+exists and renders `2^3`, so `byte` is a scaled `bit`, exactly as `kibibyte` is a scaled `byte`.
 
 NIST TN 1943 reaches the same disposition independently: its Figure 3 places `Bit` under
 `Count 1`, beside `Pixel` and `Molecule`, rather than under any measured dimension.
 
-**Therefore: slot 8 is retained conditional on `nat` and `hartley` shipping in the release that
-retires the tags.** Retiring currency on a test that information currently fails, while keeping
-information, would be an inconsistency rather than a decision.
+**`nat` and `hartley` still ship, as count-part units.** Entropy is real-valued — a biased coin
+carries 0.81 bit — and IEC 80000-13 defines both as alternate standards over the bit. They are
+restandardizations over a count label (§1), which costs nothing: `nat = log₂e × bit` and
+`hartley = log₂10 × bit` are exact closed forms, carried on `Unit.base_form`, which never touches
+`Dimension`. Neither is in the catalog today; both are owed (§9).
 
-The alternative is coherent and is not recommended: demote information to a count label, accept that
-`bit/s` loses its metric reading and that `nat → bit` becomes unexpressible, and run a
-seven-component basis.
+Nothing becomes unexpressible. `byte ↔ bit` is `Scale.of(2, 3)` — scaling, present in both parts.
+`nat ↔ bit` is a `base_form` prefactor. The only thing the demotion removes is a basis column that
+nothing needed.
 
-This also settles a question the count part would otherwise open. Storage-bits are a count;
-entropy-bits are measured. The catalog has already answered on the count side by shipping only the
-storage reading. Adding `nat` and `hartley` is not decoration — it is adding the reading that
-justifies the column.
+Storage-bits and entropy-bits stay one family, related by an exact constant: a stored bit holds at
+most one bit of entropy, by definition. `bit/s` continues to serve channel capacity and throughput
+alike, and now carries `{bit: 1}` in its count part, which is what distinguishes it from `Hz` (§8).
 
 ## 4. What it delivers
 
@@ -154,7 +177,7 @@ justifies the column.
 | `USD/yr → Hz` | refuses: `usd¹·time⁻¹` against an empty count part. |
 | `count` tag | dissolves — `each` becomes a count label, not a kind on unity. |
 | FX | stays a context edge; a non-constant factor was never dimensional. |
-| migration | no basis-width change per new countable thing; the count part is sparse. |
+| migration | no basis-width change per new countable thing, ever; the count part is sparse. The one-time narrowing to seven (§7.2) is a separate, bounded cost. |
 
 `apple/bushel` needs no special case: count `apple¹`, metric `length⁻³`, a density.
 `3 bushel × 126 apple/bushel → 378 apple` runs on the pair with no new rule. What is contingent is
@@ -171,9 +194,23 @@ All measured on `main` at `d389ebb` (v2.4.4), this session.
 Dimension(count)
 >>> UnitProduct({USD: 1.0, kW: 1.0, MW: -1.0}).dimension
 Dimension(none)                                            # tag lost
->>> UnitProduct({bit: 1.0, kW: 1.0, MW: -1.0}).dimension
-Dimension(information)                                     # component survives
+>>> UnitProduct({meter: 1.0, kW: 1.0, MW: -1.0}).dimension
+Dimension(length)                                          # component survives
 ```
+
+**The tag does not compose at all.** Q1's defect is not the zero vector it shares with `none`; it is
+that the algebra cannot read it:
+
+```python
+>>> Dimension.pseudo('photon') * Dimension.pseudo('electron')
+TypeError: Cannot multiply different pseudo-dimensions: photon and electron
+>>> UnitProduct({photon: 1.0, second: -1.0}).dimension
+Dimension(frequency)                                       # label gone; reads as Hz
+```
+
+Two counted labels cannot be multiplied, and a label that survives into a product is dropped — so
+`photon/s` is indistinguishable from `Hz`, which is Blattner's example reproduced in the shipped
+code.
 
 **A tag's algebra makes a false claim; a component's does not.**
 
@@ -240,9 +277,11 @@ seven base quantities of the SI, but have the nature of a count". §2.2.3 goes f
 directly — ratios "suggest we should think of 1 as a derived unit, whereas counting suggests the
 concept of 1 as a base unit".
 
-That is §2's two layers in the SI's own words. Layer 1 vetoes `rad = m/m` because it is a ratio
-of same-kind quantities; layer 2 sorts what remains. This ADR does not discover the distinction.
-It mechanizes it.
+That is §2's layer 1 and the distinction it sorts on, in the SI's own words: ratios of same-kind
+quantities are vetoed because `rad = m/m`, and what remains "has the nature of a count". What the SI
+does *not* supply is layer 2 — §2.2.3's "further base unit" is the absorption route, which this ADR
+declines (§8) and which §6.2 measures. This ADR does not discover the distinction. It mechanizes it,
+and closes the basis the SI left open.
 
 **The open label set is NIST's observation.** David Flater, *Architecture for Software-Assisted
 Quantity Calculus* (NIST TN 1943, 2016), §6.2: a dimensionless-unit type system "must allow users
@@ -261,11 +300,12 @@ currently chartered on the question (CCU-TG-ADQSIB, CCU-WG-CMT, JCGM-WG2:VIM). I
 decided.
 
 **Two of this ADR's more contentious dispositions are NIST's too.** TN 1943 Figure 3 places `Bit`
-under `Count 1` rather than under a measured dimension, independently reaching §3's conclusion
-about slot 8. Figure 4 places the mole beside the SI prefixes as a "unitized scaling factor":
-"when ¹²C is treated as a counting unit …, the mol in mol ¹²C functions the same way as the k in
-km." §1's *scaling* row says the same, and §7.7's grandfathering of the mole is a concession to
-compatibility against that reading rather than a defence of it.
+under `Count 1` rather than under a measured dimension, independently reaching §3's conclusion that
+information is a count label and not a basis component. Figure 4 places the mole beside the SI
+prefixes as a "unitized scaling factor": "when ¹²C is treated as a counting unit …, the mol in
+mol ¹²C functions the same way as the k in km." §1's *scaling* row says the same, and §7.8's
+deferral on the mole is a concession to compatibility against that reading rather than a defence of
+it.
 
 ### 6.2 Why the alternative routes looked justified, measured
 
@@ -276,7 +316,7 @@ case, on `main` at `d389ebb`.
 |---|---|---|---|
 | counts on the zero vector | the SI; ucon's pseudo-tags | `<8.0 photon/s>` | — |
 | one base column for counted entities | Dybkaer; mp-units' `dim_currency` | `<8.0 photon/s>` | `<150.0 USD>` |
-| one column per counted label | — | refuses | refuses |
+| one column per counted label | Mohr & Phillips (2015), Table III | refuses | refuses |
 
 **A single column does not fix the defect the CCU cites.** Collapsing every countable into one
 component makes photons and electrons the same dimension, so the meaningless sum is still
@@ -329,14 +369,88 @@ embedding transforms are exactly the "full knowledge" the Haskell note warns abo
 keyed by label has no ordering to agree on. That is the one respect in which the count part is
 better-founded than `DExt` rather than merely different.
 
+**Measured, the column route requires agreement on more than the label.** Two parties who have never
+communicated each extend the basis with the label they need:
+
+```python
+>>> photon_on('SI+photon') * electron_on('SI+electron')
+BasisMismatch: Cannot unify vectors from different bases: 'SI+photon' and 'SI+electron'
+>>> photon_on('SI+photon') * photon_on('SI+photon+apple')
+BasisMismatch: Cannot unify vectors from different bases: 'SI+photon' and 'SI+photon+apple'
+>>> photon_on('SI+photon') == photon_on('SI+photon+apple')
+False
+```
+
+The second case is the one that matters: the two parties **agree on the symbol** `photon` and still
+cannot compose, because a basis column is positional and agreement must cover the entire column set.
+That is why this route needs ratification, and §6.3 is where the consequence is drawn out.
+
 **The `units` package shows the opposite extreme.** Its basis is fully open — any user type with
 `instance Dimension` is a dimension — and it assumes a fixed ratio between units of one dimension
 (`conversionRatio :: unit -> Rational`). An open basis with no membership criterion is §8's
 declined *dynamically extended `Basis`*; the fixed-ratio assumption is what §1's third row denies.
 
-### 6.3 What this ADR adds
+### 6.3 The objection that stopped the field, answered
 
-The pair is not new, and the argument for it is not the novelty. Two things appear to be.
+Quincey's comment on Mohr & Phillips is the only direct attack on this ADR's shape in the
+literature, and it has not been answered:
+
+> if every countable quantity is given a symbol, the SI system of units will become very messy,
+> continually adding new symbols that require international agreement. If the symbol is supposed to
+> give a complete description of what has been counted, we would soon need to employ new alphabets,
+> and the approach would become unworkable.
+
+**He is right, and the clause that makes him right is "require international agreement."** That
+requirement is a property of representing a label as a *basis column*, not of per-label counting.
+§6.2 measures it: two parties who agree on the symbol still cannot compose, because a column is
+positional and agreement has to cover the entire column set. Ratification is exactly what that
+needs, and Quincey — reading Table III as a proposal for SI symbols, which is what it was — read it
+correctly.
+
+A free commutative group over labels has no column set to agree on. Composition is pointwise
+exponent addition over the union of keys:
+
+```python
+>>> # party X knows only 'photon'; party Y knows only 'electron'; no shared registry
+>>> PH * EL
+{electron^1, photon^1}
+>>> PH / EL                        # Blattner's quantum efficiency, retained
+{electron^-1, photon^1}
+>>> (PH * EL) * {'lawsuit': 1}     # a label neither party ever declared
+{electron^1, lawsuit^1, photon^1}
+>>> _ / {'lawsuit': 1}
+{electron^1, photon^1}
+```
+
+Associativity, commutativity and inverses hold over a label set nobody enumerated. And the label is
+**data, not schema** — ucon already serializes it into the value:
+
+```python
+>>> _serialize_dimension(Dimension.pseudo('lawsuit'))
+{'basis': 'SI', 'vector': [0, 0, 0, 0, 0, 0, 0, 0], 'tag': 'lawsuit'}
+```
+
+No column, no schema entry, no enumeration, nothing to ratify. (The vector is eight wide today and
+becomes seven by §3; the label's status as a value is unaffected either way.)
+
+**QUDT and Pint are the objection realized.** QUDT carries one fixed `qudt:dimensionlessExponent`
+and new exponent properties are not user-definable without revising the ontology; Pint's
+`photon = [photon]` mutates the registry to install a base dimension. Both make the label schema.
+This ADR does not, and that is the whole of the answer.
+
+What remains is ordinary identifier agreement. Two parties who *mean* the same count must still
+spell it alike — `photon`, `ph` and `quantum` are three distinct generators and will not unify,
+which is the gate working rather than failing. But the repair is a local relabel, a pure value map
+needing no knowledge of the counterparty's other labels, where repairing a *basis* disagreement
+needs a transform built with full prior knowledge of both column sets. The agreement a column name
+in a CSV requires is not the agreement a base unit requires, and only the second one needs a treaty.
+
+### 6.4 What this ADR adds
+
+The pair is not new, and this ADR claims priority on nothing. The SI conceded the diagnosis (§6.1)
+and Mohr & Phillips proposed per-label counting units in 2015 (§6.2). What is absent is not the
+idea but the mechanism: **no system installable today holds the metric basis at seven and carries
+counting in a second algebra.** Two properties are what make that possible.
 
 1. **The count part is an algebra, not a taxonomy.** Every prior treatment of counts classifies:
    NIST's subtype lattice over unit 1, mp-units' `kind_of` and `strict_kind`, `dimensional`'s type
@@ -346,47 +460,85 @@ The pair is not new, and the argument for it is not the novelty. Two things appe
    fall out of composition with no generalization step and no registry — which is what #321 needs
    and what a lattice cannot supply.
 
-2. **The membership test is decidable.** NIST says the set must be extensible and not what belongs
-   in it. Dybkaer adds one base quantity and does not sort within it. Jonsson's quantity spaces
-   require a finite basis, and his commensurability relation — `x ∼ y` iff `α·x = β·y` for some
-   scalars — holds trivially for USD and EUR at any instant, so it does not sort currency out.
-   §2's second layer is sharper: the factor must be exact and expressible as a `Scale`. That is a
-   test a loader can run.
+   Measured, the two routes that ship each concede something structural. Pint offers both and
+   nothing between: `count` and `bit` are *dimensionless named units*, which retain through
+   composition — `1 count·kW/MW → 0.001 count`, the #321 behaviour — while gating nothing.
 
-Neither is a claim of priority on the diagnosis. The diagnosis belongs to Mills, Flater and
-Blattner, and this ADR is stronger for resting on it: the question in §0 is one the CCU has
-chartered working groups on and has not closed.
+   ```python
+   >>> Q(1,'count') + Q(1,'radian')
+   2 count
+   >>> Q(5,'mol*count/meter**2/second') + Q(1,'mol/meter**2/second')
+   6 count * mole / meter ** 2 / second
+   ```
+
+   Its other route, `photon = [photon]`, gates correctly and installs `[photon]` beside `[length]`
+   in the dimensionality. Astropy pays differently again: any labelled quantity reports
+   `physical_type: unknown`, its own builtins `ct`, `photon` and `adu` included, and `.si` fails with
+   `Unit usd_ can not be decomposed into the requested bases`. The count signature gates like Pint's
+   `[photon]` and keeps the basis at seven like Pint's `count`.
+
+2. **The metric basis is closed, and the extensible part is not the basis.** NIST says the set must
+   be extensible and not what belongs in it. Dybkaer adds one base quantity and does not sort within
+   it. Jonsson's quantity spaces require a finite basis, and his commensurability relation —
+   `x ∼ y` iff `α·x = β·y` for some scalars — holds trivially for USD and EUR at any instant, so it
+   does not sort currency out. §2 needs no such criterion at all: the metric part is the seven SI
+   base quantities, held by convention and not derived, nothing joins it, and every family surviving
+   layer 1 that is not one of the seven is a count label. Membership is settled by enumeration, and
+   extensibility lives in the count part — where §6.3 measures that it costs no agreement from
+   anyone.
+
+The diagnosis belongs to Mills, Flater and Blattner, and this ADR is stronger for resting on it:
+the question in §0 is one the CCU has chartered working groups on and has not closed.
 
 **Sources.** SI Brochure 9th ed. §§2.2.3, 2.3.3; VIM3 (JCGM 200:2012) §1.8 notes 3–4;
 P. Blattner, *Quantities with the unit one*, CCU/CCQM workshop; D. Flater, *Architecture for
-Software-Assisted Quantity Calculus*, NIST TN 1943 (2016) §6; R. Dybkaer, *Units for quantities
-of dimension one*, Metrologia 41 (2004) 69; D. Jonsson, *Magnitudes, Scalable Monoids and
-Quantity Spaces*, arXiv:2108.02106; mp-units currency and dimensionless-quantities documentation;
-Haskell `dimensional` `Numeric.Units.Dimensional.Extensible`; Haskell `units` `Data.Metrology`.
+Software-Assisted Quantity Calculus*, NIST TN 1943 (2016) §6; P. Mohr & W. Phillips,
+*Dimensionless units in the SI*, Metrologia 52 (2015) 40–47 (arXiv:1409.2794), Table III and
+eqs. (30)–(33); P. Quincey, *Comment on "Dimensionless units in the SI"*, arXiv:1505.07230;
+J. Kogan, *An Alternative Path to a New SI (Part 1: On Quantities With Dimension One)*;
+R. Dybkaer, *Units for quantities of dimension one*, Metrologia 41 (2004) 69; D. Jonsson,
+*Magnitudes, Scalable Monoids and Quantity Spaces*, arXiv:2108.02106; mp-units currency and
+dimensionless-quantities documentation; Haskell `dimensional`
+`Numeric.Units.Dimensional.Extensible`; Haskell `units` `Data.Metrology`; QUDT `qkdv` dimension
+vectors and `qudt:dimensionlessExponent`; Pint 0.26.2 and astropy 8.0.3, measured this session.
 
 ## 7. Consequences and costs
 
 1. **`Dimension` equality, hash, resolution, rendering and the TOML schema all change.**
    `__post_init__` currently hashes `(vector, tag)`; that becomes `(vector, count_signature)` with
    the tag gone. This is 3.0.0-sized, comparable to or larger than the basis rename.
-2. **`Scale` must admit arbitrary integer bases.** Today it is restricted to 2 and 10, so `dozen`,
+2. **The basis narrows from eight components to seven.** `information` leaves by §3. Every
+   serialized dimension vector in existence has eight entries and becomes invalid; `Basis`, `Vector`,
+   every `BasisTransform` matrix over the SI basis, the generated stubs and the TOML schema all move
+   together. This is the largest migration in the ADR and it is strictly breaking — `FORMAT_VERSION`
+   2.0 has to carry a reader for the eight-wide form or v2.x data does not load.
+3. **`Scale` may admit arbitrary integer bases.** Today it is restricted to 2 and 10, so `dozen`,
    `gross`, `score`, `ream`, `case` and `pair` are inexpressible. #390 already made `Scale` a
-   registry over `(base, power)`, so this is a validation change rather than a redesign — but it is
-   real scope that no current roadmap row covers.
-3. **`nat` and `hartley` must ship** in the same release, per §3.
-4. **Rendering needs a convention for mixed parts** — what `derived(usd/length²·mass/time²)` reads
+   registry over `(base, power)`, so this is a validation change rather than a redesign. Note that
+   §2's sort no longer depends on it: the earlier membership test asked whether a ratio was
+   expressible as a `Scale`, and enumeration asks nothing of `Scale` at all. This is now wanted for
+   the units themselves, not required by the rule — scope that no roadmap row covers, and the one
+   consequence this ADR downgrades rather than adds.
+4. **`nat` and `hartley` ship as count-part units**, per §3, with `base_form` prefactors `log₂e` and
+   `log₂10`. They are owed because the catalog lacks them, not because any column depends on them.
+5. **Rendering needs a convention for mixed parts** — what `derived(usd/length²·mass/time²)` reads
    as, and how a bare count signature prints.
-5. **Do not model the count part as a `Basis`.** The fixed-width assumption and the
-   `BasisTransform` matrices are precisely what an open label set breaks. Reaching for `[bases.X]`
-   is how the absorption route began.
-6. **Kinds are still required** for same-signature refinement — `revenue` vs `expense`, both `usd`.
+6. **Do not model the count part as a `Basis`.** The fixed-width assumption and the
+   `BasisTransform` matrices are precisely what an open label set breaks, and §6.2 now measures the
+   consequence: two parties agreeing on the label still collide on the column set. Reaching for
+   `[bases.X]` is how the absorption route began.
+7. **Kinds are still required** for same-signature refinement — `revenue` vs `expense`, both `usd`.
    This ADR refines stratum 1 and does not touch ADR 009's four strata.
-7. **`mole` is grandfathered.** By §2 it is cardinality with decimal scalings only, and SI's
-   decision to make amount of substance a base quantity is contested in metrology for that reason.
-   Moving it would break every chemistry calculation's dimension for no correctness gain. It is
-   retained by convention, and this ADR records that it is retained by convention rather than by
-   the test.
-8. `usd/apple` and `usd/orange` will not add. That is correct, and will be filed as a bug.
+8. **`mole` keeps its base status, and this ADR defers the question rather than settling it.** The
+   mole is one of the seven, so §2 seats it like the others — but §2 holds the seven by convention
+   rather than by derivation, and the convention is contested here specifically. NIST reads `mol` as
+   a unitized scaling factor (§6.1), Kogan argues amount of substance "should be excluded from the
+   set of base quantities of the ISQ", and the 2019 redefinition fixed the mole as a count of a
+   stated number of entities. Moving it now would break every chemistry calculation's dimension and
+   take the basis to six, which is a second breaking change riding on this one. **Retiring the
+   mole's base status is a successor ADR, sequenced after this one, and nothing here presumes its
+   outcome.** The unit survives either way, as `foot` survives without `length` being renamed.
+9. `usd/apple` and `usd/orange` will not add. That is correct, and will be filed as a bug.
 
 ## 8. Declined alternatives
 
@@ -402,11 +554,20 @@ Haskell `dimensional` `Numeric.Units.Dimensional.Extensible`; Haskell `units` `D
   `kWh × USD/MWh` keeps its identity. The count part is total by construction and available sooner.
 - **Tags that compose** (#321) — declined in 013 §7 and still declined: an algebra bolted onto a
   mechanism that should not exist.
-- **A seven-component basis**, with kinds carrying everything — coherent, and it requires a complete
-  default kind lattice that gates `.to()`. That does not exist; 013 §4 records that one formula
-  ships. Choosing it means accepting `bit/s → Hz` for two majors.
+- **A seven-component basis with kinds carrying everything** — this ADR *adopts* the seven-component
+  basis (§3); what is declined is the second half. Kinds carrying the count need a complete default
+  kind lattice that gates `.to()`, which does not exist — 013 §4 records that one formula ships. It
+  also means accepting `bit/s → Hz` for two majors, and that cost does **not** transfer to the route
+  taken here: `bit/s` carries `{bit: 1}` in its count part against `Hz`'s empty one, so the two never
+  collapse. The count signature delivers the narrow basis without the lattice and without the
+  collapse.
+- **The label in the prose rather than in the quantity** (Quincey, §6.3) — "with countable quantities
+  the number is left to stand by itself", accompanied by "a fit-for-purpose set of words describing
+  the quantity". This is the field's working answer and it is what ucon ships today; §5 measures what
+  it yields: `USD·kW/MW` returns `Dimension(none)`, and the words are then the only thing still
+  holding `usd`, which no algebra reads. It answers the governance objection by conceding #321.
 - **Modelling the count part as a dynamically extended `Basis`** — breaks fixed width and every
-  `BasisTransform` matrix. See §7.5.
+  `BasisTransform` matrix. See §7.6.
 - **Splitting storage-bits from entropy-bits** — they are related by an exact constant (a stored bit
   holds at most one bit of entropy, by definition), and splitting breaks `bit/s` serving channel
   capacity and throughput alike.
@@ -419,8 +580,11 @@ Haskell `dimensional` `Numeric.Units.Dimensional.Extensible`; Haskell `units` `D
 | [#292](https://github.com/withtwoemms/ucon/issues/292) | re-scoped again: currency is a count label, not a basis component. The chart-stratum half — self-referential `base_form`s so cents work — survives; `[bases.SI-currency]` and its two `BasisTransform`s do not. |
 | [#398](https://github.com/withtwoemms/ucon/issues/398) | its currency instance is resolved structurally; the general same-fiber axis is not, and wants splitting the way #399 was split out of #321 |
 | [#323](https://github.com/withtwoemms/ucon/issues/323) | unchanged and still wanted — a loaded package's basis graph must reach dimension arithmetic — but demoted from prerequisite to ergonomics |
-| new | `Scale` restricted to bases 2 and 10; `dozen`, `gross`, `score`, `ream` inexpressible |
-| new | `nat` and `hartley` absent from the catalog, leaving slot 8's membership claim unsupported |
+| new | `Scale` restricted to bases 2 and 10; `dozen`, `gross`, `score`, `ream` inexpressible. Wanted for the units; no longer required by §2 (§7.3) |
+| new | `nat` and `hartley` absent from the catalog. They ship as count-part units with `base_form` prefactors `log₂e` and `log₂10` (§3) |
+| new | the eight-to-seven basis narrowing and its `FORMAT_VERSION` 2.0 reader for eight-wide vectors (§7.2) |
+| new | discarding a count label is reachable but not discoverable — `6 each / 2 each → 3.0` works while `Number(3, each).to(UnitProduct({}))` raises `DimensionMismatch`. A spelling question, not a missing operation (§8) |
+| new | retirement of the mole's base status — successor ADR, sequenced after this one (§7.8) |
 
 ## 10. Roadmap
 
@@ -431,7 +595,7 @@ still becomes kinds on unity, by routes 013 settled and this ADR leaves untouche
 | release | change |
 |---|---|
 | v2.6.0 | drops `[bases.SI-currency]` and the embedding transforms. Keeps #323 and the self-referential currency `base_form`s. The denomination signature check becomes redundant once count signatures land and should be built only if v2.6.0 ships first. |
-| v3.0.0 | the count signature; the basis rename; `nat` and `hartley`; `Scale` over arbitrary integer bases; `ratio` → `Scale`; angle family → kinds on unity; `FORMAT_VERSION` 2.0 carries the pair. |
+| v3.0.0 | the count signature; the basis rename; **`information` demoted and the basis narrowed to seven**; `nat` and `hartley` as count-part units; `ratio` → `Scale`; angle family → kinds on unity; `FORMAT_VERSION` 2.0 carries the pair and reads eight-wide vectors. `Scale` over arbitrary integer bases is wanted here but no longer gates the rule (§7.3). |
 | v3.2.0 | unchanged — composing kinds (013 §4) remains wanted for same-signature refinement; it is no longer on #321's path. |
 
 The ROADMAP rows for v2.6.0 and v3.0.0 are **not** rewritten by this ADR's commit. They are rewritten
