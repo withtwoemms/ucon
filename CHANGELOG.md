@@ -33,6 +33,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   conversion, so ucon's scalar lead is `_convert_via_base_form`'s build-time
   prefactors rather than caching.
 
+- **`UnitProduct` memoizes `shorthand` and `__hash__` on the instance** (#411).
+  Both were recomputed on every access: `shorthand` rebuilt a list of factor
+  spellings and joined it, and `__hash__` rebuilt a sorted factor tuple. Both
+  are pure functions of `factors` and `canonical_scale`, which are written
+  only by `__init__`.
+
+  Measured over three interleaved trials, toggling the source in place —
+  `hash(UnitProduct)` **7.57x** (1.5297 -> 0.2021 us), `shorthand` **25.02x**
+  (2.9996 -> 0.1199 us), and compound conversion **1.806x** end to end
+  (`m/s -> ft/s`, 26.134 -> 14.468 us; `kg*m/s^2 -> lb*ft/s^2`, 1.687x). The
+  scalar path is unchanged at 6.4 us, which is correct rather than
+  disappointing: a conversion between plain units reaches neither accessor.
+
+  The conversion win is the hash cache, not `shorthand`. A third arm carrying
+  only the hash cache captures **99.95%** of the `m/s` win and **95.8%** of the
+  `kg*m/s^2` win, because `UnitProduct.__hash__` is called 8 times per compound
+  conversion over 2 long-lived objects, while `shorthand` is read twice per
+  object *lifetime* — `Graph._conversion_cache` serves every conversion after
+  the first, so the accessor is never reached again. `shorthand` is cached for
+  the display, comparison and serialization paths, and for #395's history of a
+  rendered name substituting an unrelated catalog unit, not for throughput.
+
+  The fill is lazy, diverging from the eagerly-precomputed `_hash_cache` of
+  `UnitFactor`, `Dimension` and `Vector`. Those are frozen types with trivial
+  constructors; `UnitProduct.__init__` canonicalizes, and most products are
+  never hashed or rendered, so an eager fill would move cost onto the common
+  path to spare the rare one.
+
+  Memoizing makes "a `UnitProduct` is not mutated after construction" load
+  bearing where it had been merely conventional, so the one place in-tree that
+  reached into `prod.factors` after construction — a coercion test — now builds
+  its product through the constructor instead. Its workaround was unnecessary:
+  the comment justifying it claimed a cross-basis dimension multiply would
+  fail, but both dimensions are components of a single basis and the
+  constructor accepts them. Nothing in `ucon/` writes `factors` or
+  `canonical_scale` outside `__init__`.
+
 
 ## [2.4.5] - 2026-12-26
 
