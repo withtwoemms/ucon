@@ -125,6 +125,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `parse_unit` yields a `UnitProduct`, but `UnitFactor` is public. Filed as #408,
   unmilestoned.
 
+- **ROADMAP gains a v2.4.6 performance row and a *Where the performance line
+  lands* section**, recording the 2026-12-25 assay against pint 0.26.2 that
+  scopes #409, #410 and #411. The finding that shapes the release: ucon's
+  array path is already within 2% of a bare numpy multiply at a million
+  elements, so the gap is three caching omissions on the scalar and
+  resolution paths, not the vectorized one.
+
+### Fixed
+
+- **The marshal cache's documented speedup was overstated.** `ucon/_cache.py`
+  claimed "~15-25x speedup over TOML parsing", and the v2.0.0 ROADMAP row
+  carried the same figure. Measured on the repository's own
+  `make benchmark-pint` harness, the cache is 3.5x median on graph load
+  (17.9 ms against 62.5 ms) and 1.4x on total `import ucon` (153.7 ms against
+  212.0 ms). Both places are corrected; no behaviour changes.
+
 
 ## [2.4.4] - 2026-12-13
 
