@@ -7,6 +7,124 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **ADR 014 accepted: counting is not measuring.** [ADR 013](docs/internal/decisions/013-the-vector-is-the-only-carrier.md)
+  routed `currency` to a ninth basis component. Measured, that installs a
+  dimension whose canonical units do not interconvert — the one property every
+  other dimension has — and 013 concedes the non-convertibility in its own text.
+  Its admission criterion also does not close: every independent countable
+  passes independence-plus-a-total-algebra, without bound.
+
+  [ADR 014](docs/internal/decisions/014-counting-is-not-measuring.md)
+  (*Counting is not measuring*, Proposed) makes a dimension a **pair** — a
+  fixed-width metric vector beside a sparse count signature over an open label
+  set. Both are free commutative groups, so both are total under `×`, `÷` and
+  `**` and compose independently; neither is a tag. The open label set is what
+  forces a second part: a basis column imposes a fixed width on an unbounded
+  set. Currency becomes a count label, which refuses `100 USD + 50 EUR` in
+  stratum 1 with no `base_form` and no chart-stratum signature check, and keeps
+  `usd` through `kWh × USD/MWh` without composing kinds. 013's §1 independence
+  veto, §4 and §5 are retained unchanged, and 013 is superseded only in part.
+
+  A **conversion taxonomy** separates scaling (same label, a radix power),
+  restandardization (a second standard at a non-radix constant) and contingent
+  bridging (empirical and dated — a context edge). `bushel → apple` and
+  `USD → EUR` land in the same mechanism for the same reason. None of the three
+  sorts families: scaling and restandardization are both present in the count
+  part — `nat = log₂e × bit` is a second standard over a count label, carried on
+  `Unit.base_form`, which never touches `Dimension`.
+
+  **The metric part is therefore closed by enumeration, not by a test.** It is
+  the seven SI base quantities, held by convention rather than derived; nothing
+  joins it; every family surviving 013's independence veto that is not one of the
+  seven is a count label. `information` is not one of the seven, so it leaves the
+  basis: the shipped family is `bit` plus `byte = Scale.of(2, 3)`, a scaling, and
+  NIST TN 1943 Figure 3 independently places `Bit` under `Count 1`. `nat` and
+  `hartley` still ship, as count-part units with `base_form` prefactors `log₂e`
+  and `log₂10`, so nothing becomes unexpressible. The basis narrows from eight
+  components to seven, which is the ADR's largest migration — every serialized
+  dimension vector has eight entries and `FORMAT_VERSION` 2.0 must read the old
+  form. The mole keeps its base status; retiring it is deferred to a successor
+  ADR. `Scale` over arbitrary integer bases is downgraded from required to
+  wanted, since enumeration asks nothing of `Scale`.
+
+  The ADR states the four questions it answers and grounds them in the
+  literature. The diagnosis is established prior art — the SI Brochure §2.2.3
+  concedes that a counting unit "cannot be described as a derived unit expressed
+  in terms of the base units of the SI"; NIST TN 1943 §6.2 observes it is
+  "plainly impossible to catalog every possible counting unit"; and a CCU
+  delegate's workshop paper holds that for quantities of unit one, dimensional
+  analysis "gives little (or no) added value". Per-label counting units are prior
+  art too: Mohr & Phillips, *Dimensionless units in the SI* (Metrologia 52, 2015)
+  Table III proposes exactly that, and its eq. (30) keeps two labels in one ratio.
+  The three alternative routes the field has taken were built in ucon and
+  measured: a single base column for counted entities — mp-units' `dim_currency`
+  — still admits `100 USD + 50 EUR` as `<150.0 USD>` here, because ucon guards
+  addition on the dimension while mp-units guards it on the C++ unit type.
+
+  What the ADR adds is that the count part is an *algebra* rather than a
+  taxonomy, and that the metric basis is closed while the extensible part is not
+  the basis. It also answers the objection that stopped the field. Quincey's
+  comment on Mohr & Phillips holds that per-label symbols would "require
+  international agreement" and become "unworkable" — correct, and measured here
+  to be a property of representing a label as a *basis column*: two parties who
+  agree on the symbol `photon` still raise `BasisMismatch` when their column sets
+  differ, because a column is positional. A free commutative group over labels
+  has no column set to agree on, composes over the union of keys, and serializes
+  the label into the value rather than the schema. QUDT and Pint are that
+  objection realized; this ADR is not in their category. Measured across the
+  installable field, each shipped route concedes something structural: Pint's
+  dimensionless `count` retains through composition but gates nothing
+  (`1 count + 1 radian → 2 count`), its `[photon]` gates correctly but joins the
+  basis, and astropy reports `physical_type: unknown` for any labelled quantity
+  including its own `ct` and `photon`. No system installable today holds the
+  metric basis at seven and carries counting in a second algebra.
+
+  **Accepted 2026-12-24.** The ROADMAP rows for v2.6.0 and v3.0.0 are rewritten
+  rather than carrying pointers: v2.6.0 keeps only the chart-stratum half —
+  self-referential `base_form`s so cents work — plus #323 and a loadable `fx`
+  package, and stops being a 3.0.0 prerequisite; v3.0.0 narrows the metric basis
+  to seven instead of renaming it, since a basis without `information` is
+  genuinely SI. **One consequence reaches the next release:** v2.4.3 held the
+  count units (`each`, `flop`, `op`, `instruction`, `cycle`, `request`, `event`)
+  out of deprecation rung one because their migration target was kinds on unity
+  at v3.2.0 and "a warning that cannot name a path a caller can take is noise".
+  Those units are count labels landing at v3.0.0, so the path exists a major
+  sooner and they enter the ladder at v2.5.0 — at rung one (#405), not rung
+  two, since v2.4.3 held them out of rung one entirely and a rung cannot be
+  skipped; they reach `DeprecationWarning` at v2.7.0. [ADR 013](docs/internal/decisions/013-the-vector-is-the-only-carrier.md)
+  is superseded in part, and its §3 premise that the basis is already
+  SI-plus-one no longer holds.
+
+- **v2.5.0 characterized and its issues filed.** The release had no milestone and
+  no issues attached; its contents existed only as ROADMAP prose. Six issues now
+  carry it: rung two for the six linear-ratio units (#404), rung one for the three
+  cohorts v2.4.3 held out (#405), the ten absent SI prefixes as named `Scale`
+  members (#406), scales on unity dropped in rendering (#407), and the two
+  `angular_velocity` issues carried from v2.4.0 (#344, #348). Nothing in the
+  release changes behaviour.
+
+  Measuring the ROADMAP row's three candidates corrected two of them. **The row
+  claimed "this row carries rung two only";** v2.4.3's rung one covered only six
+  units, so the logarithmic ratios, the pseudo-dimension tags and the count units
+  must enter at rung one here — which is what the v2.7.0 row ("`DeprecationWarning`
+  for anything that entered the ladder at v2.5.0") already assumed. **The row also
+  located the unity-scale rendering defect in the unnamed-scale case;** it is not
+  there. `Number(50.0, UnitFactor(one, Scale.of(10, -4)))` renders `<50.0 10^-4>`
+  correctly, and the scale is lost one layer up in `UnitProduct`, identically for
+  named prefixes: centi, milli, micro and `10^-4` on unity all render `<50.0>`
+  while `to_base()` returns `0.5`, `0.05`, `5e-05` and `0.005`. The ten absent
+  prefixes were confirmed as stated — `Scale` has 21 named members and all ten of
+  `quetta` through `quecto` are missing.
+
+- `Number.to_base()` raises `AttributeError: 'UnitFactor' object has no attribute
+  'base_form'` for any `Number` whose unit is a bare `UnitFactor`, including
+  `Number(50.0, UnitFactor(meter, Scale.centi))`, while `str()` on the same object
+  returns `<50.0 cm>`. Reachable only by hand-constructing the factor, since
+  `parse_unit` yields a `UnitProduct`, but `UnitFactor` is public. Filed as #408,
+  unmilestoned.
+
 
 ## [2.4.4] - 2026-12-13
 
