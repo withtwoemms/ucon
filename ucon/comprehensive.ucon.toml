@@ -3092,7 +3092,6 @@ name = "mole"
 dimension = "amount_of_substance"
 aliases = [
     "mol",
-    "n",
 ]
 
 [units.base_form]
