@@ -14,6 +14,8 @@ TESTNAME ?=
 COVERAGE ?= true
 BENCH_SIZES ?= 1000 10000 100000
 BENCH_ITERATIONS ?= 50
+BENCH_ARRAY_SIZE ?= 1000000
+BENCH_REPEAT ?= 7
 
 # --- Color Setup ---
 GREEN := \033[0;32m
@@ -45,6 +47,7 @@ help:
 	@echo "  ${CYAN}base-forms-check${RESET} - Verify base_form literals vs BFS oracle"
 	@echo "  ${CYAN}benchmark${RESET}     - Run array performance benchmarks"
 	@echo "  ${CYAN}benchmark-pint${RESET} - Run benchmarks with pint comparison"
+	@echo "  ${CYAN}benchmark-compare${RESET} - Run comparative benchmarks (ucon / pint / astropy)"
 	@echo ""
 	@echo "${YELLOW}Variables:${RESET}\n"
 	@echo "  PYTHON=${PYTHON}		- Python version for test target"
@@ -53,6 +56,8 @@ help:
 	@echo "  COVERAGE=${COVERAGE}		- Enable coverage (true/false)"
 	@echo "  BENCH_SIZES=${BENCH_SIZES}	- Array sizes for benchmarks"
 	@echo "  BENCH_ITERATIONS=${BENCH_ITERATIONS}	- Iterations per benchmark"
+	@echo "  BENCH_ARRAY_SIZE=${BENCH_ARRAY_SIZE}	- Array size for comparative benchmarks"
+	@echo "  BENCH_REPEAT=${BENCH_REPEAT}	- Timing repeats for comparative benchmarks"
 	@echo ""
 
 # --- uv Installation ---
@@ -230,3 +235,11 @@ benchmark-pint: ${DEPS_INSTALLED}
 	@echo "${GREEN}Running benchmarks with pint comparison...${RESET}"
 	@UV_PROJECT_ENVIRONMENT=${UV_VENV} uv run --python ${PYTHON} \
 		python benchmarks/array_operations.py --sizes $(BENCH_SIZES) --iterations $(BENCH_ITERATIONS) --with-pint
+
+.PHONY: benchmark-compare
+benchmark-compare: ${DEPS_INSTALLED}
+	@echo "${GREEN}Installing pint and astropy for comparison...${RESET}"
+	@uv pip install pint astropy --python ${UV_VENV}/bin/python 2>/dev/null || true
+	@echo "${GREEN}Running comparative benchmarks (ucon / pint / astropy)...${RESET}"
+	@UV_PROJECT_ENVIRONMENT=${UV_VENV} uv run --python ${PYTHON} \
+		python benchmarks/comparative.py --array-size $(BENCH_ARRAY_SIZE) --repeat $(BENCH_REPEAT)
