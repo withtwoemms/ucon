@@ -1328,6 +1328,30 @@ class Graph:
 
         raise ConversionNotFound(f"No product path from {src} to {dst}")
 
+    def _as_atomic_unit(self, product: UnitProduct) -> "Unit | None":
+        """Resolve a product to an atomic Unit, structurally or by registered name.
+
+        A single-factor product already carries its base unit and its scale, so
+        it converts structurally and is never re-resolved by name. Its rendered
+        name is a scale prefix joined to a symbol, which may collide with an
+        unrelated catalog unit: ``nmi`` renders nano-mile but names the nautical
+        mile, and ``ft`` renders femto-metric_ton but names the foot. Resolving
+        such a product by name substitutes a different unit -- often of a
+        different dimension -- which is how a cross-dimension conversion came to
+        be admitted instead of refused.
+
+        Only multi-factor products take the name bridge. Those are the
+        composites it exists for: ``Pa·s`` parses to two factors and names the
+        registered ``pascal_second``.
+        """
+        unit = product.as_unit()
+        if unit is not None:
+            return unit
+        if len(product.factors) < 2:
+            return None
+        resolved = self.resolve_unit(product.shorthand)
+        return resolved[0] if resolved is not None else None
+
     def _convert_products(self, *, src: UnitProduct, dst: UnitProduct) -> Map:
         """Convert between UnitProducts.
 
@@ -1344,20 +1368,12 @@ class Graph:
             # where cgs_dynamic_viscosity ≠ dynamic_viscosity but a rebased
             # edge exists at the Unit level).
             #
-            # Resolution strategy (for each product):
-            # 1. as_unit() — trivial single-factor wrapper
-            # 2. resolve_unit(shorthand) — graph-registered alias for a
-            #    composite string like "Pa·s" → pascal_second
-            src_unit = src.as_unit()
-            if src_unit is None:
-                resolved = self.resolve_unit(src.shorthand)
-                if resolved is not None:
-                    src_unit = resolved[0]
-            dst_unit = dst.as_unit()
-            if dst_unit is None:
-                resolved = self.resolve_unit(dst.shorthand)
-                if resolved is not None:
-                    dst_unit = resolved[0]
+            # Resolution strategy (for each product): see _as_atomic_unit.
+            # A single-factor product is not resolved by name, so a scaled
+            # factor whose rendering collides with a catalog unit reaches the
+            # raise below rather than converting as that unit.
+            src_unit = self._as_atomic_unit(src)
+            dst_unit = self._as_atomic_unit(dst)
             if src_unit is not None and dst_unit is not None:
                 return self._convert_units(src=src_unit, dst=dst_unit)
             raise DimensionMismatch(f"{src.dimension} != {dst.dimension}")
@@ -1392,16 +1408,8 @@ class Graph:
         # units via the graph's name registry.  Composite strings like "Pa·s"
         # parse into multi-factor products but may correspond to registered
         # atomic units (pascal_second) that have direct conversion edges.
-        src_unit = src.as_unit()
-        if src_unit is None:
-            resolved = self.resolve_unit(src.shorthand)
-            if resolved is not None:
-                src_unit = resolved[0]
-        dst_unit = dst.as_unit()
-        if dst_unit is None:
-            resolved = self.resolve_unit(dst.shorthand)
-            if resolved is not None:
-                dst_unit = resolved[0]
+        src_unit = self._as_atomic_unit(src)
+        dst_unit = self._as_atomic_unit(dst)
         if src_unit is not None and dst_unit is not None:
             try:
                 return self._convert_units(src=src_unit, dst=dst_unit)

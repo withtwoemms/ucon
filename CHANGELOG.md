@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+
 - **ADR 014 accepted: counting is not measuring.** [ADR 013](docs/internal/decisions/013-the-vector-is-the-only-carrier.md)
   routed `currency` to a ninth basis component. Measured, that installs a
   dimension whose canonical units do not interconvert — the one property every
@@ -133,6 +134,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   resolution paths, not the vectorized one.
 
 ### Fixed
+
+
+- **A conversion between two different units could be admitted by the string a
+  scaled unit renders as, defeating the dimension gate** (#395).
+  `ConversionGraph._convert_products` resolved a `UnitProduct` to an atomic
+  `Unit` by its rendered name (`product.shorthand`) whenever `as_unit()`
+  returned `None`, which it does for every single-factor product carrying a
+  non-unity scale. That rendering is a scale prefix joined to a symbol, so it
+  can name an unrelated catalog unit: nano·mile renders `nmi` but `nmi` names
+  the nautical mile, and femto·metric_ton renders `ft` but `ft` names the foot.
+  The graph substituted the named unit and converted as that instead.
+
+  Two call sites sat inside the `src.dimension != dst.dimension` branch, as the
+  escape taken *before* raising, so the substitution bypassed `DimensionMismatch`
+  itself: converting 1 femto·metric_ton (mass) to foot (length) returned
+  `<1.0 ft>` — the value unchanged, wearing the target's name. Measured across
+  the 22 spellings where a scaled product collides with a catalog unit, 17
+  admitted a cross-dimension conversion and none refused. Two sites sat on the
+  same-dimension path, where no gate applies at all: nano·mile and nautical_mile
+  are both lengths, so `1 nmi → m` returned `1852.0` — the nautical mile's
+  factor, in error by a factor of roughly 1.15 billion.
+
+  Resolution by rendered name is now restricted to multi-factor products, which
+  is the case it was added for: `Pa·s` parses to two factors and names the
+  registered `pascal_second`. A single-factor product already carries its base
+  unit and its scale, so it converts structurally and needs no name. After the
+  fix the 17 cross-dimension conversions refuse, `1 nmi → m` yields
+  `1.609344e-06`, and nano·mile → nautical_mile converts to
+  `8.689762419006481e-10` rather than passing through unchanged. The three
+  spellings whose two readings denote the same quantity — `kg`, `kgf`, `klbf` —
+  are unaffected and still convert to themselves.
+
+  This corrects the conversion only. `nmi` still *parses* as nano·mile; the
+  parser's preference for prefix decomposition over an exact catalog match is
+  tracked separately.
+
+- **`mole` no longer carries the alias `n`.** A single-letter alias on an
+  SI base unit put `n` in the prefix grammar's path, so `fn` resolved to
+  femto·mole rather than the fortnight and `kn` to kilo·mole rather than the
+  knot. `n` is the quantity symbol for amount of substance, not a unit symbol;
+  `mol` is unaffected.
+
 
 - **The marshal cache's documented speedup was overstated.** `ucon/_cache.py`
   claimed "~15-25x speedup over TOML parsing", and the v2.0.0 ROADMAP row
