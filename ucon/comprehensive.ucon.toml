@@ -2533,7 +2533,7 @@ aliases = [
 ]
 
 [units.base_form]
-prefactor = 745.7
+prefactor = 745.6998715822702
 factors = [
     ["meter", 2.0],
     ["kilogram", 1.0],
@@ -3184,7 +3184,7 @@ aliases = [
 ]
 
 [units.base_form]
-prefactor = 0.031103500000000003
+prefactor = 0.0311034768
 factors = [
     ["kilogram", 1.0],
 ]
@@ -4107,7 +4107,7 @@ factor = 0.001
 [[edges]]
 src = "gram"
 dst = "troy_ounce"
-factor = 0.03215072258749015
+factor = 0.03215074656862798
 
 [[edges]]
 src = "gram_force"
@@ -4127,7 +4127,7 @@ factor = 4
 [[edges]]
 src = "horsepower"
 dst = "watt"
-factor = 745.7
+factor = 745.6998715822702
 
 [[edges]]
 src = "hour"
