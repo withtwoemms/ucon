@@ -336,3 +336,93 @@ class TestCanonicalScaleParticipatesInIdentity(unittest.TestCase):
         meter = Unit(name="meter", dimension=LENGTH, aliases=("m",))
         seeded = UnitProduct({UnitFactor(meter, Scale.one): 1.0}, 100.0)
         self.assertNotEqual(seeded, meter)
+
+
+class TestDerivedValueMemoization(unittest.TestCase):
+    """
+    ``shorthand`` and ``__hash__`` are memoized on the instance (#411).
+
+    Both are pure functions of ``factors`` and ``canonical_scale``, which are
+    written only by ``__init__``. These tests pin the two properties a cache
+    must not disturb: the value has to match what the uncached computation
+    would have produced, and cache warmth must not perturb equality or
+    hashing between two products that compare equal.
+    """
+
+    def setUp(self):
+        self.meter = Unit(name="meter", dimension=LENGTH, aliases=("m",))
+        self.gram = Unit(name="gram", dimension=MASS, aliases=("g",))
+        self.m = UnitFactor(self.meter, Scale.one)
+        self.g = UnitFactor(self.gram, Scale.one)
+
+    def _product(self):
+        return UnitProduct({self.g: 1.0, self.m: -1.0})
+
+    def test_shorthand_is_not_computed_until_asked(self):
+        product = self._product()
+        self.assertNotIn('_shorthand_cache', product.__dict__)
+
+    def test_shorthand_is_memoized_after_first_access(self):
+        product = self._product()
+        first = product.shorthand
+        self.assertIn('_shorthand_cache', product.__dict__)
+        self.assertEqual(product.__dict__['_shorthand_cache'], first)
+
+    def test_shorthand_is_stable_across_accesses(self):
+        product = self._product()
+        self.assertEqual(product.shorthand, product.shorthand)
+
+    def test_shorthand_matches_the_uncached_computation(self):
+        """Drop the cache and recompute; the second pass must agree."""
+        product = self._product()
+        cached = product.shorthand
+        del product.__dict__['_shorthand_cache']
+        self.assertEqual(product.shorthand, cached)
+
+    def test_empty_product_shorthand_is_memoized(self):
+        """The ``"1"`` early return is cached too, not re-derived."""
+        identity = UnitProduct({})
+        self.assertEqual(identity.shorthand, "1")
+        self.assertEqual(identity.__dict__['_shorthand_cache'], "1")
+
+    def test_hash_is_not_computed_until_asked(self):
+        product = self._product()
+        self.assertNotIn('_hash_cache', product.__dict__)
+
+    def test_hash_is_memoized_after_first_call(self):
+        product = self._product()
+        first = hash(product)
+        self.assertIn('_hash_cache', product.__dict__)
+        self.assertEqual(product.__dict__['_hash_cache'], first)
+
+    def test_hash_is_stable_across_calls(self):
+        product = self._product()
+        self.assertEqual(hash(product), hash(product))
+
+    def test_hash_matches_the_uncached_formula(self):
+        product = self._product()
+        expected = hash((
+            tuple(sorted(product.factors.items(), key=lambda x: x[0].name)),
+            product.canonical_scale,
+        ))
+        self.assertEqual(hash(product), expected)
+
+    def test_cache_warmth_does_not_perturb_equality(self):
+        """
+        One product's caches filled, the other's cold. They must still
+        compare equal and hash equal -- a cache is not part of identity.
+        """
+        warm, cold = self._product(), self._product()
+        warm.shorthand
+        hash(warm)
+        self.assertEqual(warm, cold)
+        self.assertEqual(hash(warm), hash(cold))
+
+    def test_memoization_preserves_the_residual_scale_distinction(self):
+        """
+        Invariant 4d survives caching: two empty products with differing
+        residuals must not collide once both caches are warm.
+        """
+        one, hundred = UnitProduct({}, 1.0), UnitProduct({}, 100.0)
+        self.assertNotEqual(hash(one), hash(hundred))   # cold: computed
+        self.assertNotEqual(hash(one), hash(hundred))   # warm: served

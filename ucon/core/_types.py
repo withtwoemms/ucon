@@ -1526,23 +1526,43 @@ class UnitProduct:
     def shorthand(self) -> str:
         """
         Human-readable composite unit string, e.g. 'kg·m/s²'.
+
+        Memoized on the instance. ``factors`` and ``canonical_scale`` are
+        written only by ``__init__``, so the rendered string is a pure
+        function of state that is already fixed by the time any caller can
+        reach it.
+
+        The fill is lazy rather than eager -- unlike the ``_hash_cache`` of
+        ``UnitFactor``, ``Dimension`` and ``Vector``, which are frozen types
+        whose constructors precompute. ``UnitProduct.__init__`` canonicalizes,
+        and most products never have their name rendered, so paying at
+        construction would move cost onto the common path to spare the rare
+        one.
         """
+        cached = self.__dict__.get('_shorthand_cache')
+        if cached is not None:
+            return cached
+
         if not self.factors:
-            return "1"
+            result = "1"
+        else:
+            num: list[str] = []
+            den: list[str] = []
 
-        num: list[str] = []
-        den: list[str] = []
+            for u, power in self.factors.items():
+                self._append(u, power, num, den)
 
-        for u, power in self.factors.items():
-            self._append(u, power, num, den)
+            numerator = "·".join(num) or "1"
+            denominator = "·".join(den)
+            if not denominator:
+                result = numerator
+            elif len(den) > 1:
+                result = f"{numerator}/({denominator})"
+            else:
+                result = f"{numerator}/{denominator}"
 
-        numerator = "·".join(num) or "1"
-        denominator = "·".join(den)
-        if not denominator:
-            return numerator
-        if len(den) > 1:
-            return f"{numerator}/({denominator})"
-        return f"{numerator}/{denominator}"
+        self.__dict__['_shorthand_cache'] = result
+        return result
 
     def fold_scale(self) -> float:
         """
@@ -1822,10 +1842,21 @@ class UnitProduct:
         # and ``UnitProduct({}, 100.0)`` compared equal and hashed equal while
         # yielding magnitudes 100x apart, so equal objects were not
         # interchangeable and were unsafe as dict or cache keys.
-        return hash((
+        #
+        # Memoized on the instance for the same reason ``shorthand`` is: the
+        # sorted factor tuple is rebuilt on every call otherwise, and a
+        # ``UnitProduct`` is a dict key on the conversion path. Lazy, not
+        # precomputed in ``__init__`` -- see ``shorthand``.
+        cached = self.__dict__.get('_hash_cache')
+        if cached is not None:
+            return cached
+
+        h = hash((
             tuple(sorted(self.factors.items(), key=lambda x: x[0].name)),
             self.canonical_scale,
         ))
+        self.__dict__['_hash_cache'] = h
+        return h
 
     def __call__(self, quantity, uncertainty=None):
         """Create a Number or NumberArray with this unit product.
