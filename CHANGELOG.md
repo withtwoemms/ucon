@@ -7,8 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
 
+## [2.4.5] - 2026-12-26
+
+### Changed
 
 - **ADR 014 accepted: counting is not measuring.** [ADR 013](docs/internal/decisions/013-the-vector-is-the-only-carrier.md)
   routed `currency` to a ninth basis component. Measured, that installs a
