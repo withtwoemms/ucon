@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`make benchmark-compare` — a comparative benchmark harness** against pint
+  and astropy on identical operations (`benchmarks/comparative.py`). Keeps
+  competitive performance claims reproducible outside the session that made
+  them, and encodes the measurement hazards that produced three retracted
+  figures while characterizing v2.4.6: arrays must be allocated after the
+  scalar timings (allocating 24 MB first inflated ucon's scalar conversion from
+  5.3 to 11.2 us), construction must be compared against resolved unit handles
+  rather than strings, parse timings must be labelled warm because pint
+  memoizes and ucon does not, and astropy needs `au.imperial.enable()` before
+  `ft` resolves. Not wired into CI — a soft record, not a gate.
+
+### Changed
+
+- **ROADMAP's v2.4.6 row corrected against measurement**, and its performance
+  section extended to a three-way table. #409's ceiling is **2.98x**, not the
+  3.94x previously claimed: the 1.39 us target was `NumberArray`'s
+  cached-factor path, which pays no per-element tail, while the scalar tail is
+  1.775 us and is not memoizable. #410's figure is a range — 7.95x behind pint
+  on `m/s`, 21.65x on `kg*m/s^2` — not a single 11.25x. #411 is two defects,
+  `shorthand` and an uncached `__hash__`. The row also recorded that pint
+  already ships the cache #409 proposes and is still 4.68x behind on the same
+  conversion, so ucon's scalar lead is `_convert_via_base_form`'s build-time
+  prefactors rather than caching.
+
 
 ## [2.4.5] - 2026-12-26
 
