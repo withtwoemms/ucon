@@ -7,9 +7,12 @@ ucon._cache
 
 Marshal-based binary cache for the conversion graph.
 
-Provides a ~15-25x speedup over TOML parsing by serializing/deserializing
+Provides a ~3.5x speedup over TOML parsing by serializing/deserializing
 the fully-constructed :class:`~ucon.conversion.Graph` as a dict of
-primitives via :mod:`marshal`.
+primitives via :mod:`marshal`.  Measured by ``make benchmark-pint``: 17.9 ms
+median against 62.5 ms for the TOML path, which is 1.4x on total
+``import ucon`` time.  An earlier revision of this docstring claimed
+~15-25x; that figure does not reproduce on the repository's own harness.
 
 **Security model:** ``marshal.loads()`` produces only primitive Python
 types (``dict``, ``list``, ``tuple``, ``str``, ``int``, ``float``,
