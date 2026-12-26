@@ -20,6 +20,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   memoizes and ucon does not, and astropy needs `au.imperial.enable()` before
   `ft` resolves. Not wired into CI — a soft record, not a gate.
 
+- **Uncertainty propagation guide** (`docs/guides/uncertainty-propagation.md`),
+  documenting that **every binary operation assumes its operands are
+  independent measurements** (#396). A `Number` records a magnitude, a unit and
+  an uncertainty, but not *which measurement* the magnitude came from, so
+  `s * s` returns the two-independent-readings answer (`4.0 ± 0.0283 m²`) while
+  `s ** 2` returns the exact single-variable one (`4.0 ± 0.04 m²`, NIST TN 1297
+  Appendix A eq. A-3). Neither is wrong — exponentiation is unary and can see
+  there is one variable; multiplication cannot. The guide states the
+  assumption, tabulates where it shows (`s / s`, `s - s`, `s + s`), gives the
+  unary workarounds, and documents `propagate_factor_uncertainty=True` for the
+  thirty graph edges whose factors rest on measured constants rather than
+  definitions. Recording which measurement a value derives from is tracked
+  separately as #418 for v3.0.0.
+
 ### Changed
 
 - **ROADMAP's v2.4.6 row corrected against measurement**, and its performance
