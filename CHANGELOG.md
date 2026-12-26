@@ -176,6 +176,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   knot. `n` is the quantity symbol for amount of substance, not a unit symbol;
   `mol` is unaffected.
 
+- **`horsepower` and `troy_ounce` shipped rounded prefactors while the units
+  defining them shipped exact ones (#397).** Both corrected values are
+  derivable from seeds already in the catalog, so the catalog contradicted
+  itself:
+
+  - **`horsepower`** is 550 ft·lbf/s. With `foot` at `0.3048` and
+    `pound_force` at `4.4482216152605`, both exact, that is
+    `745.6998715822702` W (exactly `37284993579113511/50000000000000`). The
+    catalog stored `745.7`, high by a factor of `1.0000001722`. Corrected in
+    the `base_form` prefactor **and** in the `horsepower → watt` edge, which
+    is the path `Number.to` actually takes.
+  - **`troy_ounce`** is 480 grain. With `grain` at `6.479891e-05`, exact by
+    definition, that is `0.0311034768` kg (exactly `19439673/625000000`). The
+    catalog stored `0.031103500000000003`, high by `1.0000007459`. The
+    `gram → troy_ounce` edge carried the same error and is corrected to
+    `0.03215074656862798` (exactly `625000/19439673`).
+
+  `grain`, `pennyweight`, `foot` and `pound_force` were already exact, so
+  these two entries were outliers rather than a rounding policy.
+  `tests/ucon/test_customary_prefactors.py` now derives both from the existing
+  statutory seeds, and its edge audit gains `gram` and `watt` as anchors —
+  which surfaced no further drift.
+
 
 - **The marshal cache's documented speedup was overstated.** `ucon/_cache.py`
   claimed "~15-25x speedup over TOML parsing", and the v2.0.0 ROADMAP row

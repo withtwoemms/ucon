@@ -59,6 +59,7 @@ EXACT = {
     "dram": POUND / 256,
     "grain": POUND / 7000,
     "pennyweight": 24 * POUND / 7000,
+    "troy_ounce": 480 * POUND / 7000,       # 480 grain (#397)
     "stone": 14 * POUND,
     "short_ton": 2000 * POUND,
     "long_ton": 2240 * POUND,
@@ -89,6 +90,8 @@ EXACT = {
     "ksi": 1000 * LBF / INCH**2,
     "kip": 1000 * LBF,
     "foot_pound": LBF * FOOT,
+    # power
+    "horsepower": 550 * FOOT * LBF,         # 550 ft*lbf/s (#397)
 }
 
 # edges whose factor is derivable from the same seeds:
@@ -96,6 +99,7 @@ EXACT = {
 _SI_ANCHORS = {
     "meter": F(1), "kilogram": F(1), "liter": F(1, 1000),
     "newton": F(1), "pascal": F(1), "joule": F(1),
+    "gram": F(1, 1000), "watt": F(1),
 }
 
 
