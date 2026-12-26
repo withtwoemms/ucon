@@ -397,11 +397,12 @@ class TestCoerceProductToSiAdversarial(unittest.TestCase):
         dim_time = Dimension(Vector(basis, (0, 1)), name='tp3_t')
         hectometer = Unit(name='tp3_hm', dimension=dim_len, aliases=('thm',), base_form=bf_len)
         minute = Unit(name='tp3_min', dimension=dim_time, aliases=('tmn',), base_form=bf_time)
-        # Build the product from a single factor first, then combine manually
-        # (UnitProduct.__init__ does cross-basis dim multiply which would fail)
-        prod = UnitProduct({hectometer: 1})
-        # Manually add the second factor
-        prod.factors[UnitFactor(minute, Scale.one)] = -1
+        # Both dimensions are components of the same basis, so the
+        # constructor builds this directly. It previously reached into
+        # ``prod.factors`` after construction, which #411's memoized
+        # ``shorthand`` and ``__hash__`` would have made stale.
+        prod = UnitProduct({UnitFactor(hectometer, Scale.one): 1.0,
+                            UnitFactor(minute, Scale.one): -1.0})
         n = Number(1.0, prod, uncertainty=0.5)
         result = _coerce_product_to_si(n)
         expected_prefactor = 100.0 / 60.0

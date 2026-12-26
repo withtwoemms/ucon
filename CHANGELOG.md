@@ -61,6 +61,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   never hashed or rendered, so an eager fill would move cost onto the common
   path to spare the rare one.
 
+  Memoizing makes "a `UnitProduct` is not mutated after construction" load
+  bearing where it had been merely conventional, so the one place in-tree that
+  reached into `prod.factors` after construction — a coercion test — now builds
+  its product through the constructor instead. Its workaround was unnecessary:
+  the comment justifying it claimed a cross-basis dimension multiply would
+  fail, but both dimensions are components of a single basis and the
+  constructor accepts them. Nothing in `ucon/` writes `factors` or
+  `canonical_scale` outside `__init__`.
+
 
 ## [2.4.5] - 2026-12-26
 
