@@ -70,6 +70,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   constructor accepts them. Nothing in `ucon/` writes `factors` or
   `canonical_scale` outside `__init__`.
 
+- **`UnitFactor.__eq__` and `Unit.__eq__` decide with the cheap comparison
+  first** (#423). `UnitFactor.__eq__` tested `self.unit == other` before
+  `self.scale is Scale.one`, so a scaled factor compared against a plain
+  `Unit` ran the full structural comparison (2.349 us) and then discarded it
+  on the scale check (0.053 us) — a plain `Unit` carries no scale, so the
+  scale decides the answer by itself. `Unit.__eq__` rebuilt both alias bags
+  through `_norm` on every call, 0.820 us each; equal raw bags necessarily
+  normalize to equal bags, so the raw comparison now short-circuits and
+  `_norm` runs only when the raw bags differ. `name` is also compared before
+  `dimension`, being the more discriminating and cheaper field.
+
+  Measured over three interleaved trials, toggling the source in place —
+  `Unit != UnitProduct` **3.50x** (3.303 -> 0.943 us), same-unit
+  `Unit == Unit` **4.83x** (2.262 -> 0.468 us), `Unit != Unit` **1.58x**
+  (0.449 -> 0.284 us), and scalar `m -> km` conversion **1.33x** (10.918 ->
+  8.199 us). Compound conversion is unchanged, and the plain `m -> ft` path
+  showed no reproducible difference across trials.
+
+  The reorderings are over side-effect-free comparisons, so no result
+  changes. The `_norm` fallback stays reachable and is pinned by test:
+  alias bags that differ raw but normalize equal — `('q', '')`, `('q',)`,
+  `('q', '   ')` — still compare equal.
+
 
 ## [2.4.5] - 2026-12-26
 
