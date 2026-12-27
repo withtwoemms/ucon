@@ -7,6 +7,7 @@ PROJECTNAME := ucon
 PYTHON ?= 3.12
 SUPPORTED_PYTHONS := 3.7 3.8 3.9 3.10 3.11 3.12 3.13 3.14
 UV_VENV ?= .${PROJECTNAME}-${PYTHON}
+DOCS_UV_VENV ?= ${UV_VENV}-docs
 UV_INSTALLED := .uv-installed
 DEPS_INSTALLED := ${UV_VENV}/.deps-installed
 TESTDIR := tests/
@@ -53,7 +54,8 @@ help:
 	@echo ""
 	@echo "${YELLOW}Variables:${RESET}\n"
 	@echo "  PYTHON=${PYTHON}		- Python version for test target"
-	@echo "  UV_VENV=${UV_VENV}	- Path to virtual environment"
+	@echo "  UV_VENV=${UV_VENV}	- Path to test/development environment"
+	@echo "  DOCS_UV_VENV=${DOCS_UV_VENV}	- Path to documentation environment"
 	@echo "  TESTNAME=		- Specific test to run (e.g., tests.ucon.test_core)"
 	@echo "  COVERAGE=${COVERAGE}		- Enable coverage (true/false)"
 	@echo "  BENCH_SIZES=${BENCH_SIZES}	- Array sizes for benchmarks"
@@ -76,7 +78,7 @@ ${UV_VENV}: ${UV_INSTALLED}
 	@echo "${GREEN}Creating virtual environment at ${UV_VENV}...${RESET}"
 	@uv venv --python ${PYTHON} ${UV_VENV}
 
-${DEPS_INSTALLED}: pyproject.toml uv.lock | ${UV_VENV}
+${DEPS_INSTALLED}: Makefile pyproject.toml uv.lock | ${UV_VENV}
 	@echo "${GREEN}Syncing dependencies into ${UV_VENV}...${RESET}"
 	@UV_PROJECT_ENVIRONMENT=${UV_VENV} uv sync --python ${PYTHON} --extra test --extra pydantic --extra serialization
 	@touch ${DEPS_INSTALLED}
@@ -89,6 +91,7 @@ venv: ${DEPS_INSTALLED}
 # --- Installation ---
 .PHONY: install-test
 install-test: ${UV_VENV}
+	@rm -f ${DEPS_INSTALLED}
 	@UV_PROJECT_ENVIRONMENT=${UV_VENV} uv sync --python ${PYTHON} --extra test
 
 .PHONY: install
@@ -129,23 +132,27 @@ coverage: ${DEPS_INSTALLED}
 	@echo "${CYAN}HTML report at htmlcov/index.html${RESET}"
 
 # --- Documentation ---
-DOCS_DEPS_INSTALLED := ${UV_VENV}/.docs-deps-installed
+DOCS_DEPS_INSTALLED := ${DOCS_UV_VENV}/.docs-deps-installed
 
-${DOCS_DEPS_INSTALLED}: pyproject.toml | ${UV_VENV}
+${DOCS_UV_VENV}: ${UV_INSTALLED}
+	@echo "${GREEN}Creating docs virtual environment at ${DOCS_UV_VENV}...${RESET}"
+	@uv venv --python ${PYTHON} ${DOCS_UV_VENV}
+
+${DOCS_DEPS_INSTALLED}: Makefile pyproject.toml uv.lock | ${DOCS_UV_VENV}
 	@echo "${GREEN}Installing docs dependencies...${RESET}"
-	@UV_PROJECT_ENVIRONMENT=${UV_VENV} uv sync --python ${PYTHON} --extra docs
+	@UV_PROJECT_ENVIRONMENT=${DOCS_UV_VENV} uv sync --python ${PYTHON} --extra docs
 	@touch ${DOCS_DEPS_INSTALLED}
 
 .PHONY: docs
 docs: ${DOCS_DEPS_INSTALLED}
 	@echo "${GREEN}Building documentation...${RESET}"
-	@UV_PROJECT_ENVIRONMENT=${UV_VENV} uv run --python ${PYTHON} mkdocs build
+	@UV_PROJECT_ENVIRONMENT=${DOCS_UV_VENV} uv run --python ${PYTHON} mkdocs build
 	@echo "${CYAN}Documentation at site/${RESET}"
 
 .PHONY: docs-serve
 docs-serve: ${DOCS_DEPS_INSTALLED}
 	@echo "${GREEN}Starting documentation server...${RESET}"
-	@UV_PROJECT_ENVIRONMENT=${UV_VENV} uv run --python ${PYTHON} mkdocs serve
+	@UV_PROJECT_ENVIRONMENT=${DOCS_UV_VENV} uv run --python ${PYTHON} mkdocs serve
 
 # --- Building ---
 .PHONY: build
@@ -159,7 +166,7 @@ build: ${UV_INSTALLED}
 clean:
 	@echo "${GREEN}Cleaning build artifacts...${RESET}"
 	@rm -rf dist/ build/ *.egg-info/
-	@rm -rf ${UV_VENV} ${DEPS_INSTALLED} ${UV_INSTALLED}
+	@rm -rf ${UV_VENV} ${DOCS_UV_VENV} ${DEPS_INSTALLED} ${UV_INSTALLED}
 	@rm -rf .uv_cache .pytest_cache htmlcov/
 	@rm -f coverage.xml .coverage
 	@rm -f ucon/comprehensive.ucon.cache

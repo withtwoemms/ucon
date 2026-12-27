@@ -246,6 +246,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   non-identical operands.
 
 
+### Fixed
+
+- Keep documentation dependencies in a separate virtual environment so
+  `make docs` and `make install` no longer remove each other's extras (#419).
+
 ## [2.4.5] - 2026-12-26
 
 ### Changed
