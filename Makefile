@@ -16,6 +16,7 @@ BENCH_SIZES ?= 1000 10000 100000
 BENCH_ITERATIONS ?= 50
 BENCH_ARRAY_SIZE ?= 1000000
 BENCH_REPEAT ?= 7
+BENCH_REF ?=
 
 # --- Color Setup ---
 GREEN := \033[0;32m
@@ -48,6 +49,7 @@ help:
 	@echo "  ${CYAN}benchmark${RESET}     - Run array performance benchmarks"
 	@echo "  ${CYAN}benchmark-pint${RESET} - Run benchmarks with pint comparison"
 	@echo "  ${CYAN}benchmark-compare${RESET} - Run comparative benchmarks (ucon / pint / astropy)"
+	@echo "  ${CYAN}benchmark-regression${RESET} - Measure ucon against ucon (BENCH_REF=<git-ref> to A/B)"
 	@echo ""
 	@echo "${YELLOW}Variables:${RESET}\n"
 	@echo "  PYTHON=${PYTHON}		- Python version for test target"
@@ -58,6 +60,7 @@ help:
 	@echo "  BENCH_ITERATIONS=${BENCH_ITERATIONS}	- Iterations per benchmark"
 	@echo "  BENCH_ARRAY_SIZE=${BENCH_ARRAY_SIZE}	- Array size for comparative benchmarks"
 	@echo "  BENCH_REPEAT=${BENCH_REPEAT}	- Timing repeats for comparative benchmarks"
+	@echo "  BENCH_REF=${BENCH_REF}	- Revision to measure the working tree against"
 	@echo ""
 
 # --- uv Installation ---
@@ -243,3 +246,10 @@ benchmark-compare: ${DEPS_INSTALLED}
 	@echo "${GREEN}Running comparative benchmarks (ucon / pint / astropy)...${RESET}"
 	@UV_PROJECT_ENVIRONMENT=${UV_VENV} uv run --python ${PYTHON} \
 		python benchmarks/comparative.py --array-size $(BENCH_ARRAY_SIZE) --repeat $(BENCH_REPEAT)
+
+.PHONY: benchmark-regression
+benchmark-regression: ${DEPS_INSTALLED}
+	@echo "${GREEN}Running regression benchmarks (ucon against ucon)...${RESET}"
+	@UV_PROJECT_ENVIRONMENT=${UV_VENV} uv run --python ${PYTHON} \
+		python benchmarks/regression.py --repeat $(BENCH_REPEAT) \
+		$(if $(BENCH_REF),--ref $(BENCH_REF),)

@@ -9,6 +9,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`make benchmark-regression` — a ucon-against-ucon harness** (#428,
+  `benchmarks/regression.py`). The third of three: `array_operations.py`
+  measures the array paths in isolation and `comparative.py` measures ucon
+  against pint and astropy, while this one answers the question every
+  performance issue in this release actually asked — *is this branch faster
+  than `main` on this path, and by how much?* `BENCH_REF=main make
+  benchmark-regression` prints both arms, the factor and the delta per case.
+
+  Every figure in #409, #410, #411, #423 and #425 came from a script written
+  for that one comparison and deleted afterwards, which is why #409's ceiling
+  was quoted three times (3.94x, 2.98x, 3.04x) before measuring 1.45x and why
+  figures across those issues are not comparable to each other. The case ids
+  are now the stable part, so they are.
+
+  It encodes four measurement hazards rather than leaving them to be
+  remembered, each of which produced a published figure that had to be
+  retracted:
+
+  - **A `git worktree` arm measures the wrong code.** The editable install's
+    meta-path finder resolves `ucon` ahead of `sys.path[0]`, so a worktree arm
+    imports the main repo's modules and the A/B compares a branch against
+    itself. `--ref` swaps `ucon/` in place via git and restores it, which is
+    the only mechanism that changes what gets imported.
+  - **One process per case.** A case timed in a shared process carries the
+    allocation history of whatever ran before it: #410's control appeared to
+    regress 4x when timed last, and was identical on both arms when timed
+    alone.
+  - **Dunder changes must be real source edits**, never monkeypatches —
+    replacing the C-level slot drops the interpreter off its specialized path
+    and manufactured a ~3x slowdown in #411 that did not exist.
+  - **A control case calibrates the table.** `control.sorted` contains no ucon
+    and is sampled three times per arm, because the control is as noisy as what
+    it calibrates (1.69 to 2.09 us across back-to-back runs of identical
+    source). The measured movement sets a noise band, and any row whose factor
+    falls inside it is marked `~` rather than reported as a result.
+
+  Not wired into CI and not a gate — wall-clock figures drift with machine and
+  interpreter, the same standing `comparative.py` already has.
+
 - **`make benchmark-compare` — a comparative benchmark harness** against pint
   and astropy on identical operations (`benchmarks/comparative.py`). Keeps
   competitive performance claims reproducible outside the session that made
@@ -18,7 +57,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   5.3 to 11.2 us), construction must be compared against resolved unit handles
   rather than strings, parse timings must be labelled warm because pint
   memoizes and ucon does not, and astropy needs `au.imperial.enable()` before
-  `ft` resolves. Not wired into CI — a soft record, not a gate.
+  `ft` resolves. Not wired into CI — a soft record, not a gate. (The parse-timing
+  hazard was rewritten when #410 landed: all three memoize now, so the warm rows
+  compare three cache hits.)
 
 ### Changed
 

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Comparative benchmarks: ucon against pint and astropy on identical operations.
 
-Companion to ``array_operations.py``, which measures ucon in isolation. This
-harness exists to keep competitive performance claims reproducible outside the
-session that made them, and to encode the measurement hazards that produced
-three retracted figures while characterizing v2.4.6:
+Companion to ``array_operations.py``, which measures ucon's array paths in
+isolation, and to ``regression.py``, which measures ucon against another
+revision of ucon. This harness exists to keep competitive performance claims
+reproducible outside the session that made them, and to encode the measurement
+hazards that produced three retracted figures while characterizing v2.4.6:
 
 1.  **Allocate arrays last.** Creating the million-element arrays before the
     scalar timings inflated ucon's scalar conversion from 5.3 to 11.2 us. The
@@ -13,10 +14,12 @@ three retracted figures while characterizing v2.4.6:
     already-resolved unit while ``Q(1.0, 'm')`` parses; comparing them measures
     ucon's parser against pint's constructor. Construction and conversion rows
     use ``ureg.meter`` / ``au.m``, and string resolution gets its own rows.
-3.  **Label parse timings warm.** pint memoizes ``parse_units`` and ucon does
-    not (#410), so repeating one string compares a pint cache hit against a
-    cold ucon parse. That is a real asymmetry worth reporting, but it must be
-    reported as what it is.
+3.  **Label parse timings warm.** All three memoize to differing degrees since
+    ucon#410, so repeating one string compares three cache hits — and before
+    #410 it compared a pint cache hit against a cold ucon parse, which is how
+    the deficit was found. Either way the figure means nothing unless it says
+    which it is. ``regression.py``'s ``resolve.cold-compound`` case drops
+    ucon's memo per call to keep the parser itself measurable.
 4.  **Enable astropy's imperial namespace.** ``ft`` and ``mi`` are absent from
     the default parsing namespace, which otherwise reads as "astropy cannot do
     this" rather than "astropy keeps it elsewhere".
@@ -145,8 +148,8 @@ def main() -> int:
     ), 5000, args.repeat)
 
     print()
-    print("resolution below is WARM REPEAT of one string: pint and astropy")
-    print("memoize to differing degrees, ucon does not yet (see #410).")
+    print("resolution below is WARM REPEAT of one string: all three memoize")
+    print("to differing degrees (ucon since #410), so these are cache hits.")
     for expr, u_s, p_s, a_s, n in (
         ("ft", "ft", "ft", "ft", 5000),
         ("m/s", "m/s", "m/s", "m/s", 2000),
