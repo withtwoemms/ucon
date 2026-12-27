@@ -55,7 +55,7 @@ import sys
 import timeit
 from statistics import median
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, NamedTuple, Optional, Tuple
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -153,6 +153,19 @@ def _noise_band(uncertainty: float) -> float:
     return max(2.0 * uncertainty, 0.03)
 
 
+class Reading(NamedTuple):
+    """One case's best time, with how much its own samples wobbled.
+
+    ``mad`` is the median absolute deviation across the repeats, as a fraction
+    of their median. It is what lets a row be judged against its own noise
+    rather than against the control's alone: a case whose repeats disagree by
+    6% cannot evidence a 6% difference, however steady the control was.
+    """
+
+    us: float
+    mad: float
+
+
 def _case_table() -> Dict[str, Tuple[str, str, int]]:
     return {cid: (group, stmt, number) for cid, group, stmt, number in _CASES}
 
@@ -161,8 +174,8 @@ def _case_table() -> Dict[str, Tuple[str, str, int]]:
 # Child: measure exactly one case and print it as JSON
 # ---------------------------------------------------------------------------
 
-def _measure(case_id: str, number: int, repeat: int) -> Tuple[float, int]:
-    """Return the best per-call time in microseconds, and the count used.
+def _measure(case_id: str, number: int, repeat: int) -> Tuple['Reading', int]:
+    """Return the case's reading, and the iteration count used.
 
     The minimum of ``repeat`` runs rather than the mean: the quantity of
     interest is the cost of the work, and every perturbation adds to it.
@@ -179,14 +192,15 @@ def _measure(case_id: str, number: int, repeat: int) -> Tuple[float, int]:
     timer = timeit.Timer(stmt, globals=namespace)
     autoranged, _elapsed = timer.autorange()
     count = max(autoranged, number)
-    return min(timer.repeat(number=count, repeat=repeat)) / count * 1e6, count
+    samples = timer.repeat(number=count, repeat=repeat)
+    return Reading(min(samples) / count * 1e6, _dispersion(samples) or 0.0), count
 
 
 # ---------------------------------------------------------------------------
 # Parent: run each case in its own subprocess
 # ---------------------------------------------------------------------------
 
-def _run_case(case_id: str, number: int, repeat: int) -> Optional[float]:
+def _run_case(case_id: str, number: int, repeat: int) -> Optional['Reading']:
     """Measure one case in a fresh interpreter, or ``None`` if it fails there.
 
     ``-I`` keeps the child out of the user site and off ``PYTHONPATH``;
@@ -204,11 +218,12 @@ def _run_case(case_id: str, number: int, repeat: int) -> Optional[float]:
         sys.stderr.write(f"  {case_id}: failed in child\n")
         sys.stderr.write(proc.stderr.strip()[-400:] + "\n")
         return None
-    return json.loads(proc.stdout.strip().splitlines()[-1])['us']
+    payload = json.loads(proc.stdout.strip().splitlines()[-1])
+    return Reading(payload['us'], payload['mad'])
 
 
 def _run_arm(cases: List[str], repeat: int,
-             label: str) -> Tuple[Dict[str, Optional[float]], List[float]]:
+             label: str) -> Tuple[Dict[str, Optional['Reading']], List[float]]:
     """Measure every case in ``cases``, bracketed by three control samples.
 
     The control runs first, midway and last. One sample cannot separate a real
@@ -223,13 +238,13 @@ def _run_arm(cases: List[str], repeat: int,
           "one process each)...", file=sys.stderr)
 
     controls: List[float] = []
-    results: Dict[str, Optional[float]] = {}
+    results: Dict[str, Optional[Reading]] = {}
     midpoint = len(cases) // 2
 
     def sample_control() -> None:
-        us = _run_case(_CONTROL_CASE, control_n, repeat)
-        if us is not None:
-            controls.append(us)
+        reading = _run_case(_CONTROL_CASE, control_n, repeat)
+        if reading is not None:
+            controls.append(reading.us)
 
     sample_control()
     for index, cid in enumerate(cases):
@@ -238,7 +253,9 @@ def _run_arm(cases: List[str], repeat: int,
         results[cid] = _run_case(cid, numbers[cid][2], repeat)
     sample_control()
 
-    results[_CONTROL_CASE] = median(controls) if controls else None
+    results[_CONTROL_CASE] = (
+        Reading(median(controls), _dispersion(controls) or 0.0)
+        if controls else None)
     return results, controls
 
 
@@ -293,20 +310,35 @@ def _restore_ucon() -> None:
 # Reporting
 # ---------------------------------------------------------------------------
 
-def _fmt(us: Optional[float]) -> str:
-    return f"{us:11.4f}" if us is not None else f"{'n/a':>11}"
+def _fmt(reading: Optional['Reading']) -> str:
+    return f"{reading.us:11.4f}" if reading is not None else f"{'n/a':>11}"
 
 
 def _spread(samples: List[float]) -> Optional[float]:
-    """Return the control samples' spread as a fraction of their median."""
+    """Return the control samples' peak-to-peak range, as a fraction."""
     if len(samples) < 2:
         return None
     return (max(samples) - min(samples)) / median(samples)
 
 
-def _report(cases: List[str], working: Dict[str, Optional[float]],
+def _dispersion(samples: List[float]) -> Optional[float]:
+    """Return the control samples' median absolute deviation, as a fraction.
+
+    The band is built from this rather than from :func:`_spread`, which one
+    outlying sample dominates: a single hiccup among three samples read 32.3%
+    peak-to-peak and widened the band to 0.35x-1.65x, swallowing a real 1.61x.
+    The deviation from the median survives that, and the peak-to-peak figure is
+    still printed so a hiccup is visible rather than silently discarded.
+    """
+    if len(samples) < 2:
+        return None
+    mid = median(samples)
+    return median([abs(x - mid) for x in samples]) / mid
+
+
+def _report(cases: List[str], working: Dict[str, Optional['Reading']],
             working_controls: List[float],
-            reference: Optional[Dict[str, Optional[float]]],
+            reference: Optional[Dict[str, Optional['Reading']]],
             reference_controls: Optional[List[float]],
             ref_label: Optional[str]) -> None:
     groups = _case_table()
@@ -326,13 +358,15 @@ def _report(cases: List[str], working: Dict[str, Optional[float]],
                  if _spread(working_controls) is not None else ""))
         return
 
-    ctl_was, ctl_now = reference[_CONTROL_CASE], working[_CONTROL_CASE]
+    ctl_was = reference[_CONTROL_CASE].us if reference[_CONTROL_CASE] else None
+    ctl_now = working[_CONTROL_CASE].us if working[_CONTROL_CASE] else None
     drift = (abs(ctl_now - ctl_was) / ctl_was if ctl_was and ctl_now else None)
-    spreads = [v for v in (_spread(reference_controls or []),
-                           _spread(working_controls)) if v is not None]
-    # The band answers to whichever is worse: the gap between the arms or the
-    # wobble within one of them.
-    uncertainty = max([drift] + spreads) if drift is not None else None
+    arms = ((ref_label, reference_controls or []), ('working', working_controls))
+    dispersions = [v for v in (_dispersion(samples) for _, samples in arms)
+                   if v is not None]
+    # The band answers to whichever is worse: the gap between the arms' medians
+    # or the wobble within one of them.
+    uncertainty = (max([drift] + dispersions) if drift is not None else None)
 
     print(f"\n{'case':<26}{ref_label:>11}{'working':>11}{'factor':>11}"
           f"{'delta us':>11}")
@@ -344,15 +378,17 @@ def _report(cases: List[str], working: Dict[str, Optional[float]],
             print(f"{group}:")
             last = group
         was, now = reference[cid], working[cid]
-        if was is None or now is None or now == 0:
+        if was is None or now is None or now.us == 0:
             factor = delta = f"{'n/a':>11}"
             mark = ''
         else:
-            ratio = was / now
+            ratio = was.us / now.us
             factor = f"{ratio:10.2f}x"
-            delta = f"{now - was:+11.4f}"
-            mark = ('  ~' if uncertainty is not None
-                    and abs(ratio - 1.0) <= _noise_band(uncertainty) else '')
+            delta = f"{now.us - was.us:+11.4f}"
+            # Each row answers to its own repeats as well as to the control.
+            row_band = _noise_band(max(
+                [was.mad, now.mad] + ([uncertainty] if uncertainty else [])))
+            mark = '  ~' if abs(ratio - 1.0) <= row_band else ''
         print(f"  {cid:<24}{_fmt(was)}{_fmt(now)}{factor}{delta}{mark}")
 
     print()
@@ -361,10 +397,15 @@ def _report(cases: List[str], working: Dict[str, Optional[float]],
         return
     band = _noise_band(uncertainty)
     print(f"control: {ref_label} {ctl_was:.4f} us, working {ctl_now:.4f} us "
-          f"-- {drift * 100:.1f}% between arms, "
-          + ", ".join(f"{v * 100:.1f}% within" for v in spreads))
+          f"-- {drift * 100:.1f}% between arms")
+    for label, samples in arms:
+        if _spread(samples) is not None:
+            print(f"  {label:<12}{len(samples)} samples, "
+                  f"{_dispersion(samples) * 100:4.1f}% median deviation, "
+                  f"{_spread(samples) * 100:5.1f}% peak to peak")
     print(f"a factor inside {1 - band:.2f}x-{1 + band:.2f}x is within that "
-          "uncertainty and is marked ~; it is not a result.")
+          "uncertainty and is marked ~, as is one inside its own row's "
+          "repeat noise.")
     if uncertainty > _CONTROL_TOLERANCE:
         print(f"WARNING: {uncertainty * 100:.1f}% is more than this harness "
               f"considers stable ({_CONTROL_TOLERANCE * 100:.0f}%). Close what "
@@ -396,8 +437,9 @@ def main() -> int:
     args = ap.parse_args()
 
     if args.case:
-        us, count = _measure(args.case, args.number, args.repeat)
-        print(json.dumps({'case': args.case, 'us': us, 'number': count}))
+        reading, count = _measure(args.case, args.number, args.repeat)
+        print(json.dumps({'case': args.case, 'us': reading.us,
+                          'mad': reading.mad, 'number': count}))
         return 0
 
     if args.list:
