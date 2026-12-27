@@ -1014,6 +1014,8 @@ class Unit:
     # ----------------- equality & hashing -----------------
 
     def __eq__(self, other):
+        if self is other:
+            return True
         if isinstance(other, UnitProduct):
             return other.__eq__(self)
         if not isinstance(other, Unit):
@@ -1203,6 +1205,8 @@ class UnitFactor:
         return self._hash_cache
 
     def __eq__(self, other):
+        if self is other:
+            return True
         # UnitFactor vs UnitFactor → structural equality
         if isinstance(other, UnitFactor):
             return (self.unit == other.unit) and (self.scale == other.scale)
@@ -1831,6 +1835,8 @@ class UnitProduct:
         return f"<{self.__class__.__name__} {self.shorthand}>"
 
     def __eq__(self, other):
+        if self is other:
+            return True
         if isinstance(other, Unit):
             # Only equal to a plain Unit if we have exactly that unit^1 and
             # carry no residual scale -- a plain Unit has none, so a product

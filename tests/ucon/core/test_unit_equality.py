@@ -129,3 +129,55 @@ class TestCrossTypeDelegation(unittest.TestCase):
         product = UnitProduct({UnitFactor(self.meter, Scale.one): 1.0}, 100.0)
         self.assertNotEqual(product, self.meter)
         self.assertNotEqual(self.meter, product)
+
+
+class TestIdentityShortCircuit(unittest.TestCase):
+    """
+    Every equality short-circuits on `self is other` (#425).
+
+    All three are reflexive — each compared field (`name`, `dimension`, alias
+    bags, `factors`, `canonical_scale`, `scale`) is reflexive itself, and none
+    is NaN-like — so identity settles equality outright. On the conversion
+    paths this is the common case rather than an edge case, because units come
+    from the catalog and separate parses return the same instance.
+    """
+
+    def setUp(self):
+        self.meter = Unit(name="eq_id_m", dimension=LENGTH, aliases=("eqidm",))
+        self.factor = UnitFactor(self.meter, Scale.kilo)
+        self.product = UnitProduct({UnitFactor(self.meter, Scale.one): 1.0})
+
+    def test_a_unit_equals_itself(self):
+        self.assertEqual(self.meter, self.meter)
+
+    def test_a_unit_factor_equals_itself(self):
+        self.assertEqual(self.factor, self.factor)
+
+    def test_a_unit_product_equals_itself(self):
+        self.assertEqual(self.product, self.product)
+
+    def test_a_scaled_factor_equals_itself(self):
+        """Identity wins even though this factor equals no plain Unit."""
+        scaled = UnitFactor(self.meter, Scale.kilo)
+        self.assertEqual(scaled, scaled)
+        self.assertNotEqual(scaled, self.meter)
+
+    def test_a_product_carrying_a_residual_equals_itself(self):
+        """Identity must win over the residual-scale check, not bypass it."""
+        seeded = UnitProduct({UnitFactor(self.meter, Scale.one): 1.0}, 100.0)
+        self.assertEqual(seeded, seeded)
+        self.assertNotEqual(seeded, self.meter)
+
+    def test_an_empty_product_equals_itself(self):
+        empty = UnitProduct({})
+        self.assertEqual(empty, empty)
+
+    def test_identity_agrees_with_structural_equality(self):
+        """
+        The short-circuit must not disagree with the comparison it skips: a
+        distinct but structurally identical object stays equal.
+        """
+        twin = Unit(name="eq_id_m", dimension=LENGTH, aliases=("eqidm",))
+        self.assertIsNot(twin, self.meter)
+        self.assertEqual(twin, self.meter)
+        self.assertEqual(hash(twin), hash(self.meter))
