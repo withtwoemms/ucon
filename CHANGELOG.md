@@ -93,6 +93,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   alias bags that differ raw but normalize equal — `('q', '')`, `('q',)`,
   `('q', '   ')` — still compare equal.
 
+- **`Unit`, `UnitFactor` and `UnitProduct` equality short-circuits on
+  identity** (#425). All three ran a structural comparison even when both
+  operands were the same object, which on the conversion paths is the common
+  case rather than an edge case: units come from the catalog, and separate
+  parses return the same instance (`parse_unit('m') is units.meter`). Measured
+  **4.49x** on same-object equality (0.458 -> 0.102 us) over three interleaved
+  trials. The conversion effect is small (~1.07x on `m -> km`) and is not the
+  point — `Unit.__eq__` is on every dict lookup keyed by a unit and every
+  membership test against a factor bag, including `Graph._conversion_cache`'s
+  own key comparisons.
+
+  Sound because all three equalities are reflexive: every compared field is
+  itself reflexive and none is NaN-like. Reflexivity is pinned by test,
+  including a `UnitProduct` carrying a residual `canonical_scale`, where
+  identity must win over the residual check without bypassing it for
+  non-identical operands.
+
 
 ## [2.4.5] - 2026-12-26
 
