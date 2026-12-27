@@ -23,6 +23,10 @@ Functions
 - :func:`get_unit_by_name` — Deprecated alias for :func:`parse_unit`.
 - :func:`register_unit` — Register a unit (name + aliases) in the global lookup.
 - :func:`register_priority_scaled_alias` — Register a scaled alias (e.g. "mcg").
+
+Resolution is memoized per :class:`~ucon.system.UnitSystem`; see
+:func:`parse_unit` for what the memo keys on and
+:func:`register_unit` for when it is discarded.
 """
 from __future__ import annotations
 
@@ -33,6 +37,8 @@ from typing import TYPE_CHECKING, Dict, Tuple, Union
 if TYPE_CHECKING:
     from ucon.system import UnitSystem
 
+from ucon._active import _active
+from ucon._resolution_cache import _get_active_resolution_cache
 from ucon.core import (
     NonScalableError,
     Scale,
@@ -41,6 +47,7 @@ from ucon.core import (
     UnitProduct,
     UnknownUnitError,
     _get_parsing_graph,
+    _parsing_graph,
 )
 from ucon.parsing import parse_unit_expression, ParseError
 
@@ -129,6 +136,19 @@ def register_unit(unit: Unit) -> None:
     Registers the unit's canonical name and all aliases in both the
     case-insensitive and case-sensitive registries.
 
+    Discards the active system's resolution memo, because a registration
+    may *re-bind* a spelling that already resolved — the new unit would
+    otherwise be shadowed by the memoized answer for as long as the
+    system lives. A spelling that did not resolve before needs no
+    invalidation: :func:`parse_unit` memoizes successes only, so a name
+    that raised :class:`UnknownUnitError` leaves nothing behind.
+
+    The memo of a system that is *not* active is not reachable from here
+    and is left alone. A system warmed before a global re-registration
+    therefore keeps the superseded answer until it is rebuilt; derive a
+    fresh system (``with_unit``, ``extend``) rather than relying on a
+    global registration to reach one.
+
     Parameters
     ----------
     unit : Unit
@@ -136,6 +156,9 @@ def register_unit(unit: Unit) -> None:
     """
     if not unit.name:
         return
+    cache = _get_active_resolution_cache()
+    if cache is not None:
+        cache.clear()
     _UNIT_REGISTRY[unit.name.lower()] = unit
     _UNIT_REGISTRY_CASE_SENSITIVE[unit.name] = unit
     for alias in unit.aliases:
@@ -165,6 +188,12 @@ def register_priority_scaled_alias(alias: str, unit: Unit, scale: Scale) -> None
         The scale to apply (e.g. ``Scale.micro``).
     """
     _PRIORITY_SCALED_ALIASES[alias] = (unit, scale)
+    # Same reasoning as ``register_unit``: a priority alias outranks
+    # prefix decomposition, so registering one can re-bind a spelling
+    # that already resolved.
+    cache = _get_active_resolution_cache()
+    if cache is not None:
+        cache.clear()
 
 
 # ---------------------------------------------------------------------------
@@ -395,48 +424,20 @@ def _parse_composite(
     return parse_unit_expression(s, _system_lookup, UnitFactor, UnitProduct)
 
 
-# ---------------------------------------------------------------------------
-# Public API
-# ---------------------------------------------------------------------------
-
-def parse_unit(
+def _resolve_uncached(
     name: str,
     *,
     system: "UnitSystem | None" = None,
 ) -> Union[Unit, UnitProduct]:
-    """
-    Parse a unit string into a :class:`Unit` or :class:`UnitProduct`.
+    """Resolve ``name`` from the registries, consulting no memo.
 
-    Handles:
-    - Plain units: "meter", "m", "second", "s"
-    - Scaled units: "km", "mL", "kg"
-    - Composite units: "m/s", "kg*m/s^2", "N·m"
-    - Exponents: "m²", "m^2", "s⁻¹", "s^-1"
-
-    Args:
-        name: Unit string to parse.
-        system: Optional :class:`~ucon.system.UnitSystem`. When provided,
-            ``system.units`` is consulted before the module-level registry,
-            so a system can shadow or restrict the name space without
-            mutating globals. Unknown names then fall back to the global
-            registry to keep prefix decomposition (``"km"``) working.
-
-    Returns:
-        Unit for simple unscaled units, UnitProduct for scaled or composite.
+    The resolution itself; :func:`parse_unit` wraps it with the
+    per-system memo. Kept separate so the memo is a single decision in
+    one place rather than an early return threaded through five
+    resolution branches.
 
     Raises:
         UnknownUnitError: If the unit cannot be resolved.
-
-    Examples:
-        >>> parse_unit("meter")
-        <Unit m>
-        >>> parse_unit("km")
-        <UnitProduct km>
-        >>> parse_unit("m/s^2")
-        <UnitProduct m/s²>
-
-    See Also:
-        :func:`~ucon.dimension.parse_dimension` — sibling for dimension strings.
     """
     if not name or not name.strip():
         raise UnknownUnitError(name if name else "")
@@ -477,6 +478,115 @@ def parse_unit(
         return unit
     else:
         return UnitProduct({UnitFactor(unit, scale): 1})
+
+
+# ---------------------------------------------------------------------------
+# Public API
+# ---------------------------------------------------------------------------
+
+def parse_unit(
+    name: str,
+    *,
+    system: "UnitSystem | None" = None,
+) -> Union[Unit, UnitProduct]:
+    """
+    Parse a unit string into a :class:`Unit` or :class:`UnitProduct`.
+
+    Handles:
+    - Plain units: "meter", "m", "second", "s"
+    - Scaled units: "km", "mL", "kg"
+    - Composite units: "m/s", "kg*m/s^2", "N·m"
+    - Exponents: "m²", "m^2", "s⁻¹", "s^-1"
+
+    Args:
+        name: Unit string to parse.
+        system: Optional :class:`~ucon.system.UnitSystem`. When provided,
+            ``system.units`` is consulted before the module-level registry,
+            so a system can shadow or restrict the name space without
+            mutating globals. Unknown names then fall back to the global
+            registry to keep prefix decomposition (``"km"``) working.
+
+    Returns:
+        Unit for simple unscaled units, UnitProduct for scaled or composite.
+
+    Raises:
+        UnknownUnitError: If the unit cannot be resolved.
+
+    Notes:
+        Results are memoized on the :class:`~ucon.system.UnitSystem` that
+        resolved them, keyed by the raw string, so a repeat resolution is
+        a dict lookup rather than a re-parse. Two consequences for
+        callers:
+
+        - The result is **shared**. Resolving the same string twice hands
+          back the same object rather than an equal copy — as catalog
+          units already did (``parse_unit("m") is units.meter``). Treat a
+          returned :class:`UnitProduct` as read-only; mutating its
+          ``factors`` now corrupts every later resolution of that string.
+        - Only successes are memoized, so registering a previously
+          unknown spelling takes effect immediately. Re-binding a
+          spelling that already resolved is handled by
+          :func:`register_unit`, which discards the active memo.
+
+    Examples:
+        >>> parse_unit("meter")
+        <Unit m>
+        >>> parse_unit("km")
+        <UnitProduct km>
+        >>> parse_unit("m/s^2")
+        <UnitProduct m/s²>
+
+    See Also:
+        :func:`~ucon.dimension.parse_dimension` — sibling for dimension strings.
+    """
+    if not name:
+        raise UnknownUnitError("")
+
+    # Memo lookup. The key is the raw string, never a normalized form:
+    # resolution is case-sensitive in both registries, so ``fT``
+    # (femto-tesla) and ``ft`` (foot) must not collide.
+    #
+    # Which memo depends on the call. An explicit ``system`` consults
+    # ``system.units`` before the globals and so may answer differently
+    # from a bare call; its results therefore go in that system's own
+    # ``scoped`` sub-cache, while bare calls land in the active system's
+    # ``plain`` one. During bootstrap no system is active and ``cache``
+    # is ``None``, so resolution runs uncached.
+    #
+    # The ContextVar reads are inlined rather than routed through
+    # ``_get_active_resolution_cache`` and ``_get_parsing_graph``: those
+    # wrappers measure 0.265 us and 0.144 us against the 0.056 us dict
+    # lookup they would guard, which would spend the win on call
+    # overhead. ``register_unit`` uses the accessor, where it does not
+    # signify.
+    if system is not None:
+        # ``getattr`` rather than attribute access: ``system`` is
+        # duck-typed at this entry point (anything exposing ``units``
+        # works, as ``_active.resolve_basis`` documents for its own
+        # argument), and a stand-in without a memo simply goes uncached.
+        cache = getattr(system, '_resolution_cache', None)
+    else:
+        ctx = _active.get()
+        cache = ctx.system._resolution_cache if ctx is not None else None
+
+    entries = None
+    if cache is not None:
+        graph = _parsing_graph.get()
+        if graph is not cache.graph:
+            cache.retarget(graph)
+        entries = cache.scoped if system is not None else cache.plain
+        cached = entries.get(name)
+        if cached is not None:
+            return cached
+
+    result = _resolve_uncached(name, system=system)
+
+    # Successes only. A failed resolution is not memoized, so a later
+    # ``register_unit`` of a previously unknown spelling is picked up
+    # without any invalidation.
+    if entries is not None:
+        entries[name] = result
+    return result
 
 
 __all__ = [

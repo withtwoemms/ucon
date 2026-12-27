@@ -59,6 +59,7 @@ from ucon.formulas import FormulaRegistry
 from ucon.kinds import KindLattice
 from ucon.resolver import parse_unit as _parse_unit
 from ucon._algebra_cache import AlgebraCache, _get_active_cache
+from ucon._resolution_cache import ResolutionCache
 
 if TYPE_CHECKING:
     from ucon.basis import Vector
@@ -269,6 +270,8 @@ class BaseUnits:
 # AlgebraCache and _get_active_cache are imported from
 # ucon._algebra_cache (Layer 0/1) and re-exported here for
 # backward compatibility with ``from ucon.system import AlgebraCache``.
+# ResolutionCache comes from ucon._resolution_cache, the same layer,
+# and is re-exported alongside it.
 
 
 # -----------------------------------------------------------------------------
@@ -304,6 +307,9 @@ class UnitSystem:
         Physical constants registry. Defaults to empty.
     _algebra_cache : AlgebraCache
         Per-instance dimension-algebra cache. Constructed empty by default.
+    _resolution_cache : ResolutionCache
+        Per-instance memo of resolved unit strings. Constructed empty by
+        default, so every derived system starts cold.
 
     Notes
     -----
@@ -312,8 +318,8 @@ class UnitSystem:
     contents of the registries -- mirroring how :class:`BaseUnits` already
     treats its ``bases`` dict. Equality and hash use identity for the
     mutable mappings/graphs and value equality for ``basis`` and
-    ``base_units``; the per-instance ``_algebra_cache`` is excluded from
-    both.
+    ``base_units``; the per-instance ``_algebra_cache`` and
+    ``_resolution_cache`` are excluded from both.
     """
 
     basis: 'Basis'
@@ -326,6 +332,9 @@ class UnitSystem:
     constants: Mapping[str, 'Constant'] = field(default_factory=dict)
     _algebra_cache: AlgebraCache = field(
         default_factory=AlgebraCache, compare=False, repr=False
+    )
+    _resolution_cache: ResolutionCache = field(
+        default_factory=ResolutionCache, compare=False, repr=False
     )
     dimensions_by_vector: Optional[Mapping['Vector', 'Dimension']] = field(
         default=None, compare=False, repr=False
@@ -1576,6 +1585,7 @@ def _conversion_diff(
 __all__ = [
     'ActiveContext',
     'AlgebraCache',
+    'ResolutionCache',
     'BaseUnits',
     'Bridge',
     'ConflictPolicy',
