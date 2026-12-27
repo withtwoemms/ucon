@@ -53,6 +53,7 @@ nav:
     - Pydantic Integration: guides/pydantic-integration.md
     - Config Safety: guides/dimensional-safety-config.md
     - Dimensional Analysis: guides/dimensional-analysis.md
+    - Uncertainty Propagation: guides/uncertainty-propagation.md
     - Custom Units & Graphs: guides/custom-units-and-graphs.md
     - Isolated UnitSystems: guides/building-isolated-unitsystems.md
     - Conversion Contexts: guides/conversion-contexts.md
