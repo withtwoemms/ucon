@@ -63,6 +63,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **ROADMAP's v2.4.6 row rewritten against the release's own measurements**
+  (#430). The row described merged work in the future tense and carried the
+  projections that preceded the figures: #410's memo hit was quoted at 0.038 us
+  and ~119x ahead of pint, where it measures 0.46-0.52 us and ~11-12x ahead —
+  the projection priced the dict lookup without `parse_unit`'s call frame and
+  two ContextVar reads; #411 was quoted at 1.53x and delivered 1.806x; #409's
+  2.98x ceiling is now its declined 1.45x, with #423, #425 and #428 added since
+  none existed when the row was written. The status is `Awaiting tag`.
+
+  *Where the performance line lands* is rewritten with it. Its three-way table
+  was re-run (2026-12-27, pint 0.26.2 / astropy 8.0.3 / numpy 2.4.2) rather than
+  spliced, because `benchmark-compare` times everything in one process — which
+  makes a row's three cells comparable to each other and makes any cell
+  incomparable to the same cell in another run. A second table records the
+  release against the `2.4.5` tag through `make benchmark-regression`. Two
+  claims that were true when written are now false and are gone: that ucon
+  "does not memoize parsing", and that it "is not fast at being handed strings
+  repeatedly".
+
+  Two unbolded rows are kept deliberately: `resolve.cold-compound` at **1.01x**,
+  because the release stopped ucon parsing twice rather than making it parse
+  faster, and `convert.scalar` at **0.98x**, because a conversion between two
+  already-resolved units costs what it cost at 2.4.5 — that was #409's path, and
+  #409 was declined.
+
+- **The array path's margin over bare numpy was misstated as 1.02x** (#430).
+  No measurement in either ROADMAP table supports it: the array table's own
+  figures divide to **1.10x** (1382.9 us against 1252.5) and the earlier
+  three-way table's to 1.08x. The overhead is a constant rather than a
+  proportion, so the honest statement is that it shrinks with N — 9.36x at
+  N=10**3, 1.24x at N=10**5, 1.10x at N=10**6 — and the conclusion the row drew
+  from it is unchanged: the array path needed no work.
+
 - **Unit resolution is memoized per `UnitSystem`** (#410). `parse_unit` re-parsed
   the same string on every call; it now consults a `ResolutionCache` held on the
   system that resolved it (`UnitSystem._resolution_cache`, beside
