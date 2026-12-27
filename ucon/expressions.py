@@ -15,6 +15,7 @@ Only ``ast.Constant``, ``ast.Name``, ``ast.BinOp``, and ``ast.UnaryOp``
 nodes are accepted — no function calls, attribute access, or other
 constructs.
 """
+
 from __future__ import annotations
 
 import ast
@@ -35,13 +36,12 @@ class ExprResult:
     rel_uncertainty : float
         Relative standard uncertainty (0.0 for exact values).
     """
+
     value: float
     rel_uncertainty: float = 0.0
 
 
-def _normalize_symbols(
-    expr: str, constants: dict[str, ExprResult]
-) -> tuple[str, dict[str, ExprResult]]:
+def _normalize_symbols(expr: str, constants: dict[str, ExprResult]) -> tuple[str, dict[str, ExprResult]]:
     """Replace Unicode constant symbols that aren't valid Python identifiers.
 
     Python's ``ast.parse`` applies NFKC normalization (PEP 3131), which
@@ -144,10 +144,8 @@ def _eval_binop(op: ast.operator, left: ExprResult, right: ExprResult) -> ExprRe
     # Power: rel = |n| * rel(base), exponent must be exact
     if isinstance(op, ast.Pow):
         if right.rel_uncertainty != 0:
-            raise ValueError(
-                "Exponent must be an exact value (no uncertainty)"
-            )
-        value = left.value ** right.value
+            raise ValueError("Exponent must be an exact value (no uncertainty)")
+        value = left.value**right.value
         rel = abs(right.value) * left.rel_uncertainty
         return ExprResult(value, rel)
 

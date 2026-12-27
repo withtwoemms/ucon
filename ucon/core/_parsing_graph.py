@@ -9,6 +9,7 @@ ucon.core._parsing_graph
 ContextVar that tracks the graph used for name resolution during parsing.
 Shared between graph.py and units.py.
 """
+
 from __future__ import annotations
 
 from contextvars import ContextVar

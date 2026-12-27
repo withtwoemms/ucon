@@ -14,6 +14,7 @@ can import :func:`~ucon.resolver.parse_unit` at top level without
 creating an import cycle (``resolver`` imports ``parse_unit_expression``
 from ``ucon.parsing.units``).
 """
+
 from __future__ import annotations
 
 import re
@@ -42,7 +43,7 @@ _QUANTITY_PATTERN = re.compile(
     (?P<unit>.*)  # unit string (may be empty)
     $
     """,
-    re.VERBOSE
+    re.VERBOSE,
 )
 
 # Pattern for uncertainty with unit: "1.234 m ± 0.005 m"
@@ -59,7 +60,7 @@ _UNCERTAINTY_WITH_UNIT_PATTERN = re.compile(
     (?P<unit2>.+)  # second unit (should match first)
     $
     """,
-    re.VERBOSE
+    re.VERBOSE,
 )
 
 
@@ -142,7 +143,7 @@ def parse(s: str, *, system: "UnitSystem | None" = None) -> 'Number':
             base_value = value_str.split('e')[0].split('E')[0]
             decimal_part = base_value.split(".")[1] if "." in base_value else ""
             decimal_places = len(decimal_part)
-            uncertainty = int(paren) * (10 ** -decimal_places)
+            uncertainty = int(paren) * (10**-decimal_places)
         else:
             uncertainty = float(paren)
 

@@ -159,9 +159,7 @@ class FormulaRegistry:
         claims: list[tuple[object, ...]] = [(op, *key)]
         if formula.commutative and len(key) == 2 and key[0] != key[1]:
             claims.append((op, key[1], key[0]))
-        canonical = (
-            (op, *sorted(key, key=lambda k: k.name)) if formula.commutative else None
-        )
+        canonical = (op, *sorted(key, key=lambda k: k.name)) if formula.commutative else None
 
         # Refuse before touching any index, so a refused registration
         # leaves the registry exactly as it was.
@@ -221,9 +219,7 @@ class FormulaRegistry:
             raise FormulaNotFound(name)
         return formula
 
-    def lookup(
-        self, *input_kinds: Kind, operation: Operation = Operation.MULTIPLY
-    ) -> KindFormula:
+    def lookup(self, *input_kinds: Kind, operation: Operation = Operation.MULTIPLY) -> KindFormula:
         """Resolve a formula by exact input-kind tuple.
 
         Performs EXACT tier lookup only (including the arity-2
@@ -361,10 +357,7 @@ class FormulaRegistry:
         for distance in range(1, depth_cap + 1):
             hits: dict[str, KindFormula] = {}
             for dist in _partitions(distance, n, [len(c) for c in chains]):
-                candidate = tuple(
-                    chains[i][d - 1] if d > 0 else input_kinds[i]
-                    for i, d in enumerate(dist)
-                )
+                candidate = tuple(chains[i][d - 1] if d > 0 else input_kinds[i] for i, d in enumerate(dist))
                 formula = self._try_match(candidate, operation)
                 if formula is not None and formula.generalizes:
                     hits[formula.name] = formula

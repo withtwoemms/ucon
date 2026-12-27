@@ -23,40 +23,99 @@ Notes
 The design allows for future extensibility: users can register their own units,
 systems, or aliases dynamically, without modifying the core definitions.
 """
+
 from ucon.core import BaseForm, Dimension, Scale, Unit, UnknownUnitError  # noqa: F401
 from ucon.system import BaseUnits
 from ucon.dimension import (
-    NONE, TIME, LENGTH, MASS, CURRENT, TEMPERATURE,
-    LUMINOUS_INTENSITY, AMOUNT_OF_SUBSTANCE, INFORMATION,
-    ANGLE, SOLID_ANGLE, RATIO, COUNT,
-    VELOCITY, ACCELERATION, FORCE, ENERGY, POWER,
-    MOMENTUM, ANGULAR_MOMENTUM, AREA, VOLUME, DENSITY, PRESSURE, FREQUENCY,
-    DYNAMIC_VISCOSITY, KINEMATIC_VISCOSITY, LINEAR_DENSITY, GRAVITATION,
-    CHARGE, VOLTAGE, RESISTANCE, RESISTIVITY, CONDUCTANCE, CONDUCTIVITY,
-    CAPACITANCE, INDUCTANCE, MAGNETIC_FLUX, MAGNETIC_FLUX_DENSITY,
-    MAGNETIC_PERMEABILITY, PERMITTIVITY, ELECTRIC_FIELD_STRENGTH,
+    NONE,
+    TIME,
+    LENGTH,
+    MASS,
+    CURRENT,
+    TEMPERATURE,
+    LUMINOUS_INTENSITY,
+    AMOUNT_OF_SUBSTANCE,
+    INFORMATION,
+    ANGLE,
+    SOLID_ANGLE,
+    RATIO,
+    COUNT,
+    VELOCITY,
+    ACCELERATION,
+    FORCE,
+    ENERGY,
+    POWER,
+    MOMENTUM,
+    ANGULAR_MOMENTUM,
+    AREA,
+    VOLUME,
+    DENSITY,
+    PRESSURE,
+    FREQUENCY,
+    DYNAMIC_VISCOSITY,
+    KINEMATIC_VISCOSITY,
+    LINEAR_DENSITY,
+    GRAVITATION,
+    CHARGE,
+    VOLTAGE,
+    RESISTANCE,
+    RESISTIVITY,
+    CONDUCTANCE,
+    CONDUCTIVITY,
+    CAPACITANCE,
+    INDUCTANCE,
+    MAGNETIC_FLUX,
+    MAGNETIC_FLUX_DENSITY,
+    MAGNETIC_PERMEABILITY,
+    PERMITTIVITY,
+    ELECTRIC_FIELD_STRENGTH,
     MAGNETIC_FIELD_STRENGTH,
-    ENTROPY, SPECIFIC_HEAT_CAPACITY, THERMAL_CONDUCTIVITY,
-    ILLUMINANCE, CATALYTIC_ACTIVITY, MOLAR_MASS, MOLAR_VOLUME, CONCENTRATION,
-    WAVENUMBER, RADIANT_EXPOSURE, EXPOSURE, ELECTRIC_DIPOLE_MOMENT,
+    ENTROPY,
+    SPECIFIC_HEAT_CAPACITY,
+    THERMAL_CONDUCTIVITY,
+    ILLUMINANCE,
+    CATALYTIC_ACTIVITY,
+    MOLAR_MASS,
+    MOLAR_VOLUME,
+    CONCENTRATION,
+    WAVENUMBER,
+    RADIANT_EXPOSURE,
+    EXPOSURE,
+    ELECTRIC_DIPOLE_MOMENT,
     # CGS dimensions
-    CGS_FORCE, CGS_ENERGY, CGS_PRESSURE,
-    CGS_DYNAMIC_VISCOSITY, CGS_KINEMATIC_VISCOSITY,
-    CGS_ACCELERATION, CGS_WAVENUMBER, CGS_RADIANT_EXPOSURE,
+    CGS_FORCE,
+    CGS_ENERGY,
+    CGS_PRESSURE,
+    CGS_DYNAMIC_VISCOSITY,
+    CGS_KINEMATIC_VISCOSITY,
+    CGS_ACCELERATION,
+    CGS_WAVENUMBER,
+    CGS_RADIANT_EXPOSURE,
     # CGS-ESU dimensions
-    CGS_ESU_CHARGE, CGS_ESU_CURRENT, CGS_ESU_VOLTAGE,
-    CGS_ESU_RESISTANCE, CGS_ESU_CAPACITANCE,
-    CGS_ESU_MAGNETIC_FLUX_DENSITY, CGS_ESU_MAGNETIC_FLUX,
-    CGS_ESU_MAGNETIC_FIELD_STRENGTH, CGS_ESU_ELECTRIC_DIPOLE_MOMENT,
+    CGS_ESU_CHARGE,
+    CGS_ESU_CURRENT,
+    CGS_ESU_VOLTAGE,
+    CGS_ESU_RESISTANCE,
+    CGS_ESU_CAPACITANCE,
+    CGS_ESU_MAGNETIC_FLUX_DENSITY,
+    CGS_ESU_MAGNETIC_FLUX,
+    CGS_ESU_MAGNETIC_FIELD_STRENGTH,
+    CGS_ESU_ELECTRIC_DIPOLE_MOMENT,
     # CGS-EMU dimensions
-    CGS_EMU_CURRENT, CGS_EMU_CHARGE, CGS_EMU_VOLTAGE,
-    CGS_EMU_RESISTANCE, CGS_EMU_CAPACITANCE, CGS_EMU_INDUCTANCE,
+    CGS_EMU_CURRENT,
+    CGS_EMU_CHARGE,
+    CGS_EMU_VOLTAGE,
+    CGS_EMU_RESISTANCE,
+    CGS_EMU_CAPACITANCE,
+    CGS_EMU_INDUCTANCE,
     # Natural-unit dimensions
     NATURAL_ENERGY,
     # Planck-unit dimensions
-    PLANCK_ENERGY, PLANCK_LENGTH,
+    PLANCK_ENERGY,
+    PLANCK_LENGTH,
     # Atomic-unit dimensions
-    ATOMIC_ENERGY, ATOMIC_LENGTH,
+    ATOMIC_ENERGY,
+    ATOMIC_LENGTH,
 )
 from ucon.resolver import (
     parse_unit,
@@ -103,7 +162,7 @@ si = BaseUnits(
         CURRENT: _units['ampere'],
         AMOUNT_OF_SUBSTANCE: _units['mole'],
         LUMINOUS_INTENSITY: _units['candela'],
-    }
+    },
 )
 
 imperial = BaseUnits(
@@ -113,13 +172,14 @@ imperial = BaseUnits(
         MASS: _units['pound'],
         TIME: _units['second'],
         TEMPERATURE: _units['fahrenheit'],
-    }
+    },
 )
 
 
 # ---------------------------------------------------------------------------
 # Priority scaled aliases (usage conventions, not unit definitions)
 # ---------------------------------------------------------------------------
+
 
 def _register_aliases() -> None:
     """Register scaled aliases that encode usage conventions."""
@@ -137,8 +197,8 @@ def _register_aliases() -> None:
     bit = _units['bit']
 
     # Medical conventions
-    register_priority_scaled_alias('mcg', gram, Scale.micro)   # microgram
-    register_priority_scaled_alias('cc', liter, Scale.milli)   # cubic centimeter = 1 mL
+    register_priority_scaled_alias('mcg', gram, Scale.micro)  # microgram
+    register_priority_scaled_alias('cc', liter, Scale.milli)  # cubic centimeter = 1 mL
 
     # -- Spelled-out scale aliases -----------------------------------------
     # Length

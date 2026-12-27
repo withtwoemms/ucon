@@ -174,11 +174,7 @@ class KindLattice:
         current: Kind | None = self.get(kind.name)
         while current is not None:
             chain.append(current)
-            current = (
-                self._by_name[current.parent.name]
-                if current.parent is not None
-                else None
-            )
+            current = self._by_name[current.parent.name] if current.parent is not None else None
         return chain
 
     def is_descendant(self, child: Kind, ancestor: Kind) -> bool:

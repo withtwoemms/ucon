@@ -96,13 +96,9 @@ def rewrite_namespace(payload: dict[str, Any]) -> dict[str, Any]:
 
     prefix = package["namespace"]
     if not isinstance(prefix, str) or not prefix:
-        raise ValueError(
-            f"package.namespace must be a nonempty string, got {prefix!r}"
-        )
+        raise ValueError(f"package.namespace must be a nonempty string, got {prefix!r}")
     if ":" in prefix or "@" in prefix:
-        raise ValueError(
-            f"package.namespace {prefix!r} may not contain ':' or '@'"
-        )
+        raise ValueError(f"package.namespace {prefix!r} may not contain ':' or '@'")
 
     out = copy.deepcopy(payload)
     del out["package"]["namespace"]
@@ -113,9 +109,7 @@ def rewrite_namespace(payload: dict[str, Any]) -> dict[str, Any]:
         if "parent" in entry:
             entry["parent"] = _qualify(entry["parent"], prefix)
         if "aliases" in entry:
-            entry["aliases"] = [
-                _qualify(alias, prefix) for alias in entry["aliases"]
-            ]
+            entry["aliases"] = [_qualify(alias, prefix) for alias in entry["aliases"]]
 
     for entry in out.get("aspects", []):
         if "name" in entry:
@@ -123,10 +117,7 @@ def rewrite_namespace(payload: dict[str, Any]) -> dict[str, Any]:
         if "parent" in entry:
             entry["parent"] = _qualify(entry["parent"], prefix)
         if "applies_to" in entry:
-            entry["applies_to"] = [
-                kind if kind == "*" else _qualify(kind, prefix)
-                for kind in entry["applies_to"]
-            ]
+            entry["applies_to"] = [kind if kind == "*" else _qualify(kind, prefix) for kind in entry["applies_to"]]
 
     for entry in out.get("formulas", []):
         if "output_kind" in entry:

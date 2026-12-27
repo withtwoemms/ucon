@@ -34,6 +34,7 @@ Example
 >>> aero = load_package("aerospace.ucon.toml")
 >>> graph = get_default_graph().with_package(aero)
 """
+
 from __future__ import annotations
 
 import sys
@@ -164,6 +165,7 @@ def _get_dimension_map() -> dict[str, Dimension]:
 
 class PackageLoadError(Exception):
     """Raised when a package file cannot be loaded or validated."""
+
     pass
 
 
@@ -188,6 +190,7 @@ class UnitDef:
         Resolved via the active ``KindLattice`` during materialization and
         carried onto :attr:`Unit.default_kind`.
     """
+
     name: str
     dimension: str
     aliases: tuple[str, ...] = ()
@@ -221,9 +224,7 @@ class UnitDef:
         dim_map = _get_dimension_map()
         dim = dim_map.get(self.dimension)
         if dim is None:
-            raise PackageLoadError(
-                f"Unknown dimension '{self.dimension}' for unit '{self.name}'"
-            )
+            raise PackageLoadError(f"Unknown dimension '{self.dimension}' for unit '{self.name}'")
 
         aliases = self.aliases
         if self.shorthand is not None and self.shorthand not in aliases:
@@ -241,10 +242,7 @@ class UnitDef:
                 try:
                     default_kind = active_kinds().get(self.default_kind).name
                 except KindNotFound:
-                    raise PackageLoadError(
-                        f"Cannot resolve default_kind '{self.default_kind}' "
-                        f"for unit '{self.name}'"
-                    )
+                    raise PackageLoadError(f"Cannot resolve default_kind '{self.default_kind}' for unit '{self.name}'")
 
         return Unit(
             name=self.name,
@@ -328,15 +326,8 @@ def _build_map(map_spec: dict) -> Map:
 
     cls = _find_map_class(type_name)
     if cls is None:
-        known = sorted(
-            getattr(c, '_map_type')
-            for c in _all_map_subclasses()
-            if hasattr(c, '_map_type')
-        )
-        raise PackageLoadError(
-            f"Unknown map type '{type_name}'. "
-            f"Known types: {', '.join(known)}"
-        )
+        known = sorted(getattr(c, '_map_type') for c in _all_map_subclasses() if hasattr(c, '_map_type'))
+        raise PackageLoadError(f"Unknown map type '{type_name}'. Known types: {', '.join(known)}")
 
     # Recursively resolve any nested map specs
     resolved = {k: _resolve_value(v) for k, v in spec.items()}
@@ -344,9 +335,7 @@ def _build_map(map_spec: dict) -> Map:
     try:
         return cls(**resolved)
     except TypeError as e:
-        raise PackageLoadError(
-            f"Invalid parameters for {type_name} map: {e}"
-        )
+        raise PackageLoadError(f"Invalid parameters for {type_name} map: {e}")
 
 
 @dataclass(frozen=True)
@@ -386,6 +375,7 @@ class EdgeDef:
         arguments. A ``polynomial`` map takes ``coefficients`` (ascending,
         constant term first) and a ``domain`` pair.
     """
+
     src: str
     dst: str
     factor: float = 1.0
@@ -427,16 +417,12 @@ class EdgeDef:
             try:
                 src_unit = parse_unit(self.src)
             except UnknownUnitError:
-                raise PackageLoadError(
-                    f"Cannot resolve source unit '{self.src}' in edge"
-                )
+                raise PackageLoadError(f"Cannot resolve source unit '{self.src}' in edge")
 
             try:
                 dst_unit = parse_unit(self.dst)
             except UnknownUnitError:
-                raise PackageLoadError(
-                    f"Cannot resolve destination unit '{self.dst}' in edge"
-                )
+                raise PackageLoadError(f"Cannot resolve destination unit '{self.dst}' in edge")
 
         graph.add_edge(src=src_unit, dst=dst_unit, map=self._build_edge_map())
 
@@ -497,17 +483,11 @@ class ContextDef:
                 try:
                     src_unit = parse_unit(edge.src)
                 except UnknownUnitError:
-                    raise PackageLoadError(
-                        f"Cannot resolve source unit '{edge.src}' in "
-                        f"context '{self.name}'"
-                    )
+                    raise PackageLoadError(f"Cannot resolve source unit '{edge.src}' in context '{self.name}'")
                 try:
                     dst_unit = parse_unit(edge.dst)
                 except UnknownUnitError:
-                    raise PackageLoadError(
-                        f"Cannot resolve destination unit '{edge.dst}' in "
-                        f"context '{self.name}'"
-                    )
+                    raise PackageLoadError(f"Cannot resolve destination unit '{edge.dst}' in context '{self.name}'")
                 context_edges.append(
                     ContextEdge(
                         src=src_unit,
@@ -549,6 +529,7 @@ class ConstantDef:
         Optional canonical kind name. Resolved via the active
         ``KindLattice`` during materialization.
     """
+
     symbol: str
     name: str
     value: float
@@ -586,9 +567,7 @@ class ConstantDef:
             try:
                 resolved_unit = parse_unit(self.unit)
             except UnknownUnitError:
-                raise PackageLoadError(
-                    f"Cannot resolve unit '{self.unit}' for constant '{self.symbol}'"
-                )
+                raise PackageLoadError(f"Cannot resolve unit '{self.unit}' for constant '{self.symbol}'")
 
         # Resolve kind name if provided (prefer local lattice over ambient)
         resolved_kind = None
@@ -599,9 +578,7 @@ class ConstantDef:
                 try:
                     resolved_kind = active_kinds().get(self.kind)
                 except KindNotFound:
-                    raise PackageLoadError(
-                        f"Cannot resolve kind '{self.kind}' for constant '{self.symbol}'"
-                    )
+                    raise PackageLoadError(f"Cannot resolve kind '{self.kind}' for constant '{self.symbol}'")
 
         return Constant(
             symbol=self.symbol,
@@ -647,6 +624,7 @@ class UnitPackage:
     requires : tuple[str, ...]
         Names of required packages (for future dependency resolution).
     """
+
     name: str
     version: str = "1.0.0"
     description: str = ""
@@ -665,9 +643,7 @@ class UnitPackage:
         # Validate dimension names
         for unit_def in self.units:
             if unit_def.dimension not in dim_map:
-                raise PackageLoadError(
-                    f"Unknown dimension '{unit_def.dimension}' for unit '{unit_def.name}'"
-                )
+                raise PackageLoadError(f"Unknown dimension '{unit_def.dimension}' for unit '{unit_def.name}'")
 
 
 def load_package(path: str | Path) -> UnitPackage:
@@ -765,16 +741,11 @@ def load_package(path: str | Path) -> UnitPackage:
         try:
             ctx_name = c["name"]
         except KeyError:
-            raise PackageLoadError(
-                f"[[contexts]] entry without a 'name' in {path}"
-            )
+            raise PackageLoadError(f"[[contexts]] entry without a 'name' in {path}")
         try:
             ctx_edges = tuple(_parse_edge(e) for e in c.get("edges", []))
         except KeyError as e:
-            raise PackageLoadError(
-                f"Invalid edge in context '{ctx_name}' in {path}: "
-                f"missing {e}"
-            )
+            raise PackageLoadError(f"Invalid edge in context '{ctx_name}' in {path}: missing {e}")
         return ContextDef(
             name=ctx_name,
             edges=ctx_edges,

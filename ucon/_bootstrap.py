@@ -79,10 +79,12 @@ def install_default_active_context() -> None:
     graph = system.conversion_graph
     kinds = getattr(graph, '_kind_lattice', None) or KindLattice()
     formulas = getattr(graph, '_formula_registry', None) or FormulaRegistry()
-    _active_var.set(ActiveContext(
-        system=system,
-        formulas=formulas,
-        kinds=kinds,
-        strict=True,
-    ))
+    _active_var.set(
+        ActiveContext(
+            system=system,
+            formulas=formulas,
+            kinds=kinds,
+            strict=True,
+        )
+    )
     constants._populate_cache(graph._package_constants)

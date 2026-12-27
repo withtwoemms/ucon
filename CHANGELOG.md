@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added local and CI quality gates for runtime formatting and style checks with
+  Ruff, plus a Pyright type-check target (`make check`) (#53).
+
 - **`make benchmark-regression` — a ucon-against-ucon harness** (#428,
   `benchmarks/regression.py`). The third of three: `array_operations.py`
   measures the array paths in isolation and `comparative.py` measures ucon

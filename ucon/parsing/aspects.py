@@ -96,10 +96,7 @@ def parse_aspects_payload(payload: dict[str, Any]) -> AspectForest:
         if not isinstance(name, str) or not name:
             raise ValueError(f"Aspect entry missing 'name': {raw!r}")
         if name in rough:
-            raise AspectError(
-                f"Duplicate aspect name {name!r}: two [[aspects]] entries "
-                f"declare it"
-            )
+            raise AspectError(f"Duplicate aspect name {name!r}: two [[aspects]] entries declare it")
 
         parent_name = raw.get("parent")
         if parent_name is not None and not isinstance(parent_name, str):
@@ -147,8 +144,7 @@ def parse_aspects_payload(payload: dict[str, Any]) -> AspectForest:
                 f"{[p.value for p in JoinPolicy]}"
             ) from exc
 
-        mult_policy_str = raw.get(
-            "multiplication_policy", MultPolicy.CARRY.value)
+        mult_policy_str = raw.get("multiplication_policy", MultPolicy.CARRY.value)
         try:
             mult_policy = MultPolicy(mult_policy_str)
         except ValueError as exc:
@@ -159,12 +155,8 @@ def parse_aspects_payload(payload: dict[str, Any]) -> AspectForest:
             ) from exc
 
         applies_to = raw.get("applies_to", ())
-        if isinstance(applies_to, str) or not all(
-            isinstance(k, str) for k in applies_to
-        ):
-            raise ValueError(
-                f"Aspect {name!r}: applies_to must be a list of strings"
-            )
+        if isinstance(applies_to, str) or not all(isinstance(k, str) for k in applies_to):
+            raise ValueError(f"Aspect {name!r}: applies_to must be a list of strings")
 
         building.discard(name)
         by_name[name] = Aspect(

@@ -36,6 +36,7 @@ re-exported here for backward compatibility with code that previously
 imported them from the single-file ``ucon.parsing`` module. New code
 should import them from :mod:`ucon.parsing.lexer` directly.
 """
+
 from ucon.parsing.lexer import (
     ParseError,
     _Token,

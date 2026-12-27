@@ -131,10 +131,7 @@ class InvalidRename(ValueError):
     """
 
     def __init__(self, src_name: str, dst_name: str, reason: str = "") -> None:
-        super().__init__(
-            f"invalid rename {src_name!r} -> {dst_name!r}"
-            + (f": {reason}" if reason else "")
-        )
+        super().__init__(f"invalid rename {src_name!r} -> {dst_name!r}" + (f": {reason}" if reason else ""))
         self.src_name = src_name
         self.dst_name = dst_name
         self.reason = reason
@@ -182,8 +179,12 @@ class SystemDiff:
         return all(
             getattr(self, name).is_empty()
             for name in (
-                "units", "dimensions", "base_units",
-                "conversions", "contexts", "constants",
+                "units",
+                "dimensions",
+                "base_units",
+                "conversions",
+                "contexts",
+                "constants",
             )
         )
 
@@ -223,6 +224,7 @@ class BaseUnits:
     >>> si.base_for(LENGTH)
     <Unit m>
     """
+
     name: str
     bases: Dict[Dimension, 'Unit']
 
@@ -248,9 +250,7 @@ class BaseUnits:
             If this system has no base unit for the dimension.
         """
         if dim not in self.bases:
-            raise DimensionNotCovered(
-                f"{self.name} has no base unit for {dim.name}"
-            )
+            raise DimensionNotCovered(f"{self.name} has no base unit for {dim.name}")
         return self.bases[dim]
 
     def covers(self, dim: Dimension) -> bool:
@@ -330,15 +330,9 @@ class UnitSystem:
     basis_graph: 'BasisGraph'
     contexts: Mapping[str, 'ConversionContext'] = field(default_factory=dict)
     constants: Mapping[str, 'Constant'] = field(default_factory=dict)
-    _algebra_cache: AlgebraCache = field(
-        default_factory=AlgebraCache, compare=False, repr=False
-    )
-    _resolution_cache: ResolutionCache = field(
-        default_factory=ResolutionCache, compare=False, repr=False
-    )
-    dimensions_by_vector: Optional[Mapping['Vector', 'Dimension']] = field(
-        default=None, compare=False, repr=False
-    )
+    _algebra_cache: AlgebraCache = field(default_factory=AlgebraCache, compare=False, repr=False)
+    _resolution_cache: ResolutionCache = field(default_factory=ResolutionCache, compare=False, repr=False)
+    dimensions_by_vector: Optional[Mapping['Vector', 'Dimension']] = field(default=None, compare=False, repr=False)
 
     def __post_init__(self) -> None:
         # ``dimensions_by_vector`` powers ``resolve(vector)``. It is
@@ -348,11 +342,7 @@ class UnitSystem:
         # registry; ``from_toml`` and other call sites get the derivation
         # for free.
         if self.dimensions_by_vector is None:
-            derived = {
-                d.vector: d
-                for d in self.dimensions.values()
-                if not d.is_pseudo
-            }
+            derived = {d.vector: d for d in self.dimensions.values() if not d.is_pseudo}
             object.__setattr__(self, 'dimensions_by_vector', derived)
 
     def __eq__(self, other: object) -> bool:
@@ -370,16 +360,18 @@ class UnitSystem:
         )
 
     def __hash__(self) -> int:
-        return hash((
-            self.basis,
-            self.base_units,
-            id(self.units),
-            id(self.dimensions),
-            id(self.conversion_graph),
-            id(self.basis_graph),
-            id(self.contexts),
-            id(self.constants),
-        ))
+        return hash(
+            (
+                self.basis,
+                self.base_units,
+                id(self.units),
+                id(self.dimensions),
+                id(self.conversion_graph),
+                id(self.basis_graph),
+                id(self.contexts),
+                id(self.constants),
+            )
+        )
 
     def resolve_unit(self, name: str):
         """Resolve a unit name/alias/expression string to a ``Unit`` or ``UnitProduct``.
@@ -436,21 +428,11 @@ class UnitSystem:
         """
         _validate_conflict_policy(on_conflict)
 
-        merged_units = _merge_mapping(
-            self.units, other.units, "units", on_conflict
-        )
-        merged_dimensions = _merge_mapping(
-            self.dimensions, other.dimensions, "dimensions", on_conflict
-        )
-        merged_base_units = _merge_base_units(
-            self.base_units, other.base_units, on_conflict
-        )
-        merged_contexts = _merge_mapping(
-            self.contexts, other.contexts, "contexts", on_conflict
-        )
-        merged_constants = _merge_mapping(
-            self.constants, other.constants, "constants", on_conflict
-        )
+        merged_units = _merge_mapping(self.units, other.units, "units", on_conflict)
+        merged_dimensions = _merge_mapping(self.dimensions, other.dimensions, "dimensions", on_conflict)
+        merged_base_units = _merge_base_units(self.base_units, other.base_units, on_conflict)
+        merged_contexts = _merge_mapping(self.contexts, other.contexts, "contexts", on_conflict)
+        merged_constants = _merge_mapping(self.constants, other.constants, "constants", on_conflict)
         merged_graph = _merge_conversion_graphs(
             self.conversion_graph,
             other.conversion_graph,
@@ -501,21 +483,11 @@ class UnitSystem:
         merged_constants: Mapping[str, 'Constant'] = dict(self.constants)
 
         for other in others:
-            merged_units = _merge_mapping(
-                merged_units, other.units, "units", on_conflict
-            )
-            merged_dimensions = _merge_mapping(
-                merged_dimensions, other.dimensions, "dimensions", on_conflict
-            )
-            merged_base_units = _merge_base_units(
-                merged_base_units, other.base_units, on_conflict
-            )
-            merged_contexts = _merge_mapping(
-                merged_contexts, other.contexts, "contexts", on_conflict
-            )
-            merged_constants = _merge_mapping(
-                merged_constants, other.constants, "constants", on_conflict
-            )
+            merged_units = _merge_mapping(merged_units, other.units, "units", on_conflict)
+            merged_dimensions = _merge_mapping(merged_dimensions, other.dimensions, "dimensions", on_conflict)
+            merged_base_units = _merge_base_units(merged_base_units, other.base_units, on_conflict)
+            merged_contexts = _merge_mapping(merged_contexts, other.contexts, "contexts", on_conflict)
+            merged_constants = _merge_mapping(merged_constants, other.constants, "constants", on_conflict)
 
         merged_graph = _merge_conversion_graphs_bulk(
             self.conversion_graph,
@@ -557,9 +529,7 @@ class UnitSystem:
         else:
             kept_dims = frozenset(dimensions)
 
-        kept_unit_names: Optional[FrozenSet[str]] = (
-            frozenset(units) if units is not None else None
-        )
+        kept_unit_names: Optional[FrozenSet[str]] = frozenset(units) if units is not None else None
 
         def _keep_unit(name: str, unit_obj: 'Unit') -> bool:
             if kept_unit_names is not None and name not in kept_unit_names:
@@ -568,25 +538,17 @@ class UnitSystem:
                 return False
             return True
 
-        new_units: Dict[str, 'Unit'] = {
-            name: u for name, u in self.units.items() if _keep_unit(name, u)
-        }
+        new_units: Dict[str, 'Unit'] = {name: u for name, u in self.units.items() if _keep_unit(name, u)}
         kept_unit_name_set = frozenset(new_units.keys())
 
         if kept_dims is None:
             new_dimensions: Mapping[str, 'Dimension'] = dict(self.dimensions)
         else:
-            new_dimensions = {
-                name: d for name, d in self.dimensions.items() if d in kept_dims
-            }
+            new_dimensions = {name: d for name, d in self.dimensions.items() if d in kept_dims}
 
-        new_base_units = _restrict_base_units(
-            self.base_units, kept_dims, kept_unit_name_set
-        )
+        new_base_units = _restrict_base_units(self.base_units, kept_dims, kept_unit_name_set)
 
-        new_graph = _restrict_conversion_graph(
-            self.conversion_graph, kept_unit_name_set
-        )
+        new_graph = _restrict_conversion_graph(self.conversion_graph, kept_unit_name_set)
 
         return UnitSystem(
             basis=self.basis,
@@ -629,18 +591,22 @@ class UnitSystem:
             merged_units[name] = resolver(existing, unit)
 
         merged_dimensions = _merge_mapping(
-            self.dimensions, other.dimensions, "dimensions",
+            self.dimensions,
+            other.dimensions,
+            "dimensions",
             ConflictPolicy.PREFER_SELF,
         )
-        merged_base_units = _merge_base_units(
-            self.base_units, other.base_units, ConflictPolicy.PREFER_SELF
-        )
+        merged_base_units = _merge_base_units(self.base_units, other.base_units, ConflictPolicy.PREFER_SELF)
         merged_contexts = _merge_mapping(
-            self.contexts, other.contexts, "contexts",
+            self.contexts,
+            other.contexts,
+            "contexts",
             ConflictPolicy.PREFER_SELF,
         )
         merged_constants = _merge_mapping(
-            self.constants, other.constants, "constants",
+            self.constants,
+            other.constants,
+            "constants",
             ConflictPolicy.PREFER_SELF,
         )
         merged_graph = _merge_conversion_graphs(
@@ -679,8 +645,7 @@ class UnitSystem:
             raise ExtendConflict(
                 "units",
                 unit.name,
-                f"with_unit: name {unit.name!r} already registered with a "
-                f"different definition",
+                f"with_unit: name {unit.name!r} already registered with a different definition",
             )
 
         new_units: Dict[str, 'Unit'] = dict(self.units)
@@ -828,9 +793,7 @@ class UnitSystem:
             units=_mapping_diff(self.units, other.units),
             dimensions=_mapping_diff(self.dimensions, other.dimensions),
             base_units=_base_units_diff(self.base_units, other.base_units),
-            conversions=_conversion_diff(
-                self.conversion_graph, other.conversion_graph
-            ),
+            conversions=_conversion_diff(self.conversion_graph, other.conversion_graph),
             contexts=_mapping_diff(self.contexts, other.contexts),
             constants=_mapping_diff(self.constants, other.constants),
         )
@@ -883,7 +846,9 @@ class UnitSystem:
                 raise UnknownUnitError(unit.unit.name)
             rebound = UnitFactor(self.units[unit.unit.name], unit.scale)
             return Number(
-                quantity=n.quantity, unit=rebound, uncertainty=n.uncertainty,
+                quantity=n.quantity,
+                unit=rebound,
+                uncertainty=n.uncertainty,
                 kind=n.kind,
             )._carry(n.aspects)
         if isinstance(unit, Unit):
@@ -900,9 +865,7 @@ class UnitSystem:
             for factor, exponent in unit.factors.items():
                 if factor.unit.name not in self.units:
                     raise UnknownUnitError(factor.unit.name)
-                rebound_factor = UnitFactor(
-                    self.units[factor.unit.name], factor.scale
-                )
+                rebound_factor = UnitFactor(self.units[factor.unit.name], factor.scale)
                 rebound_factors[rebound_factor] = exponent
             return Number(
                 quantity=n.quantity,
@@ -912,10 +875,11 @@ class UnitSystem:
             )._carry(n.aspects)
         # Number with no unit — return as-is.
         return Number(
-            quantity=n.quantity, unit=unit, uncertainty=n.uncertainty,
+            quantity=n.quantity,
+            unit=unit,
+            uncertainty=n.uncertainty,
             kind=n.kind,
         )._carry(n.aspects)
-
 
 
 # _active is imported from ucon._active (Layer 0) and re-exported
@@ -1132,9 +1096,7 @@ class Bridge:
                 raise InvalidRename(a, b, f"{b!r} not in dst.units")
             self._validate_synonym(a, b, self.src.units[a], self.dst.units[b])
 
-    def _validate_synonym(
-        self, a: str, b: str, src_unit: 'Unit', dst_unit: 'Unit'
-    ) -> None:
+    def _validate_synonym(self, a: str, b: str, src_unit: 'Unit', dst_unit: 'Unit') -> None:
         """Verify ``src_unit`` and ``dst_unit`` are the same physical unit.
 
         Trivial case (``basis_transform is None``): dimensions must be
@@ -1145,7 +1107,8 @@ class Bridge:
         if self.basis_transform is None:
             if src_unit.dimension != dst_unit.dimension:
                 raise InvalidRename(
-                    a, b,
+                    a,
+                    b,
                     f"dimensions differ ({src_unit.dimension!r} vs "
                     f"{dst_unit.dimension!r}); supply basis_transform if "
                     f"systems live in different bases",
@@ -1155,22 +1118,26 @@ class Bridge:
             dst_vec = dst_unit.dimension.vector
             if src_vec.basis != self.basis_transform.source:
                 raise InvalidRename(
-                    a, b,
+                    a,
+                    b,
                     f"src_unit basis does not match basis_transform.source",
                 )
             if dst_vec.basis != self.basis_transform.target:
                 raise InvalidRename(
-                    a, b,
+                    a,
+                    b,
                     f"dst_unit basis does not match basis_transform.target",
                 )
             if self.basis_transform(src_vec) != dst_vec:
                 raise InvalidRename(
-                    a, b,
+                    a,
+                    b,
                     f"transformed src dimension does not equal dst dimension",
                 )
         if src_unit.base_form != dst_unit.base_form:
             raise InvalidRename(
-                a, b,
+                a,
+                b,
                 f"base forms differ ({src_unit.base_form!r} vs "
                 f"{dst_unit.base_form!r}); rename is for synonyms, not "
                 f"definitional differences",
@@ -1190,6 +1157,7 @@ class Bridge:
             If a component-unit name (after rename) is not in
             ``self.dst.units``.
         """
+
         def _rebind_name(name: str) -> str:
             return self.rename.get(name, name)
 
@@ -1200,7 +1168,9 @@ class Bridge:
                 raise UnknownUnitError(target_name)
             rebound = UnitFactor(self.dst.units[target_name], unit.scale)
             return Number(
-                quantity=n.quantity, unit=rebound, uncertainty=n.uncertainty,
+                quantity=n.quantity,
+                unit=rebound,
+                uncertainty=n.uncertainty,
                 kind=n.kind,
             )._carry(n.aspects)
         if isinstance(unit, Unit):
@@ -1219,9 +1189,7 @@ class Bridge:
                 target_name = _rebind_name(factor.unit.name)
                 if target_name not in self.dst.units:
                     raise UnknownUnitError(target_name)
-                rebound_factor = UnitFactor(
-                    self.dst.units[target_name], factor.scale
-                )
+                rebound_factor = UnitFactor(self.dst.units[target_name], factor.scale)
                 rebound_factors[rebound_factor] = exponent
             return Number(
                 quantity=n.quantity,
@@ -1230,7 +1198,9 @@ class Bridge:
                 kind=n.kind,
             )._carry(n.aspects)
         return Number(
-            quantity=n.quantity, unit=unit, uncertainty=n.uncertainty,
+            quantity=n.quantity,
+            unit=unit,
+            uncertainty=n.uncertainty,
             kind=n.kind,
         )._carry(n.aspects)
 
@@ -1244,11 +1214,7 @@ class Bridge:
             src=self.dst,
             dst=self.src,
             rename={b: a for a, b in self.rename.items()},
-            basis_transform=(
-                self.basis_transform.inverse()
-                if self.basis_transform is not None
-                else None
-            ),
+            basis_transform=(self.basis_transform.inverse() if self.basis_transform is not None else None),
         )
 
     def __matmul__(self, other: 'Bridge') -> 'Bridge':
@@ -1265,9 +1231,7 @@ class Bridge:
         jointly are caught.
         """
         if other.dst is not self.src:
-            raise ValueError(
-                "Bridge composition requires other.dst is self.src"
-            )
+            raise ValueError("Bridge composition requires other.dst is self.src")
         composed_rename: Dict[str, str] = {}
         # Names renamed by other: forward through self.
         for a, b in other.rename.items():
@@ -1308,9 +1272,7 @@ class Bridge:
 
 def _validate_conflict_policy(policy: ConflictPolicy) -> None:
     if not isinstance(policy, ConflictPolicy):
-        raise TypeError(
-            f"on_conflict must be a ConflictPolicy member, got {policy!r}"
-        )
+        raise TypeError(f"on_conflict must be a ConflictPolicy member, got {policy!r}")
 
 
 def _merge_mapping(
@@ -1343,9 +1305,7 @@ def _merge_mapping(
     return merged
 
 
-def _merge_base_units(
-    a: BaseUnits, b: BaseUnits, on_conflict: ConflictPolicy
-) -> BaseUnits:
+def _merge_base_units(a: BaseUnits, b: BaseUnits, on_conflict: ConflictPolicy) -> BaseUnits:
     merged: Dict['Dimension', 'Unit'] = dict(a.bases)
     for dim, unit in b.bases.items():
         if dim not in merged:
@@ -1538,31 +1498,21 @@ def _restrict_conversion_graph(
             del new._rebased[base]
 
     # Name registries.
-    new._name_registry = {
-        k: v for k, v in new._name_registry.items()
-        if v.name in kept_unit_names
-    }
-    new._name_registry_cs = {
-        k: v for k, v in new._name_registry_cs.items()
-        if v.name in kept_unit_names
-    }
+    new._name_registry = {k: v for k, v in new._name_registry.items() if v.name in kept_unit_names}
+    new._name_registry_cs = {k: v for k, v in new._name_registry_cs.items() if v.name in kept_unit_names}
 
     new._conversion_cache.clear()
     return new
 
 
-def _mapping_diff(
-    a: Mapping[str, Any], b: Mapping[str, Any]
-) -> RegistryDiff:
+def _mapping_diff(a: Mapping[str, Any], b: Mapping[str, Any]) -> RegistryDiff:
     """``self -> other`` diff for a string-keyed mapping."""
     a_keys = set(a.keys())
     b_keys = set(b.keys())
     return RegistryDiff(
         added=frozenset(b_keys - a_keys),
         removed=frozenset(a_keys - b_keys),
-        redefined=frozenset(
-            k for k in (a_keys & b_keys) if a[k] != b[k]
-        ),
+        redefined=frozenset(k for k in (a_keys & b_keys) if a[k] != b[k]),
     )
 
 
@@ -1573,9 +1523,7 @@ def _base_units_diff(a: BaseUnits, b: BaseUnits) -> RegistryDiff:
     return _mapping_diff(a_pairs, b_pairs)
 
 
-def _conversion_diff(
-    a: 'ConversionGraph', b: 'ConversionGraph'
-) -> RegistryDiff:
+def _conversion_diff(a: 'ConversionGraph', b: 'ConversionGraph') -> RegistryDiff:
     """Diff two conversion graphs by ``"src->dst"`` edge labels."""
     a_edges = {f"{s}->{d}": m for (s, d), m in _enumerate_unit_edges(a).items()}
     b_edges = {f"{s}->{d}": m for (s, d), m in _enumerate_unit_edges(b).items()}

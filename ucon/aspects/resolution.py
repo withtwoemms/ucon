@@ -90,8 +90,7 @@ def resolve_add_aspects(
             continue
         # partial: one operand carries the family, the other is silent
         present = l_members or r_members
-        position = (_join_family(present) if len(present) > 1
-                    else next(iter(present)))
+        position = _join_family(present) if len(present) > 1 else next(iter(present))
         family = position.root
         if strict:
             raise AspectRefused(
@@ -102,8 +101,7 @@ def resolve_add_aspects(
             )
         if warn:
             warnings.warn(
-                f"{op} aspected (#{position.name}) and aspect-silent "
-                f"Numbers; #{position.name} inherited",
+                f"{op} aspected (#{position.name}) and aspect-silent Numbers; #{position.name} inherited",
                 stacklevel=4,
             )
         resolved |= present

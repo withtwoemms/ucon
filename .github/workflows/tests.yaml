@@ -83,6 +83,36 @@ jobs:
           uv sync --extra docs
           uv run mkdocs build --strict
 
+  quality:
+    name: format, lint and type checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Install quality dependencies
+        run: uv sync --extra lint
+
+      - name: Check formatting
+        run: uv run ruff format --check ucon
+
+      - name: Run style checks
+        run: uv run ruff check ucon
+
+      - name: Run type checks
+        run: uv run pyright
+
   base_forms:
     name: base_form drift
     runs-on: ubuntu-22.04
@@ -149,7 +179,7 @@ jobs:
     name: CI
     runs-on: ubuntu-latest
     timeout-minutes: 1
-    needs: [run_tests, docs, base_forms, stubs, changelog]
+    needs: [run_tests, docs, quality, base_forms, stubs, changelog]
     if: always()
     steps:
       - name: Check all jobs passed
@@ -160,6 +190,10 @@ jobs:
           fi
           if [[ "${{ needs.docs.result }}" != "success" ]]; then
             echo "Docs build failed"
+            exit 1
+          fi
+          if [[ "${{ needs.quality.result }}" != "success" ]]; then
+            echo "Quality checks failed"
             exit 1
           fi
           if [[ "${{ needs.base_forms.result }}" != "success" ]]; then

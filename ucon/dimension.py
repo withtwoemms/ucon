@@ -138,7 +138,9 @@ def _vector_to_dim_expr(v: Vector) -> str:
             continue
 
         name = comp.name
-        exp_val = int(exp) if isinstance(exp, int) or (isinstance(exp, Fraction) and exp.denominator == 1) else float(exp)
+        exp_val = (
+            int(exp) if isinstance(exp, int) or (isinstance(exp, Fraction) and exp.denominator == 1) else float(exp)
+        )
         abs_exp = abs(exp_val)
 
         token = name if abs_exp == 1 else f"{name}^{abs_exp}"
@@ -463,15 +465,13 @@ class Dimension(metaclass=_DimensionMeta):
                 result = self
             else:
                 # Different pseudo-dimensions can't combine
-                raise TypeError(
-                    f"Cannot multiply different pseudo-dimensions: {self.name} and {other.name}"
-                )
+                raise TypeError(f"Cannot multiply different pseudo-dimensions: {self.name} and {other.name}")
         # Pseudo-dimension combined with regular dimension:
         # The pseudo-dimension acts like NONE (zero vector)
         elif self.is_pseudo:
             result = other  # ANGLE * MASS = MASS
         elif other.is_pseudo:
-            result = self   # MASS * ANGLE = MASS
+            result = self  # MASS * ANGLE = MASS
         else:
             # ``Vector`` arithmetic is strict same-basis (raises
             # ``BasisMismatch``). ``ops.multiply_via`` short-circuits to that
@@ -512,12 +512,10 @@ class Dimension(metaclass=_DimensionMeta):
                 result = NONE
             else:
                 # Different pseudo-dimensions can't divide
-                raise TypeError(
-                    f"Cannot divide different pseudo-dimensions: {self.name} and {other.name}"
-                )
+                raise TypeError(f"Cannot divide different pseudo-dimensions: {self.name} and {other.name}")
         # Regular divided by pseudo: pseudo acts like NONE
         elif other.is_pseudo:
-            result = self   # MASS / ANGLE = MASS
+            result = self  # MASS / ANGLE = MASS
         # Pseudo divided by regular: pseudo acts like NONE
         elif self.is_pseudo:
             result = resolve(divide_via(self.vector, other.vector))
@@ -552,7 +550,7 @@ class Dimension(metaclass=_DimensionMeta):
         if self.is_pseudo:
             result = self
         else:
-            new_vector = self.vector ** power
+            new_vector = self.vector**power
             result = resolve(new_vector)
 
         cache[cache_key] = result

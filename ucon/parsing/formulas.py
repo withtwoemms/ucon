@@ -90,20 +90,15 @@ def parse_formulas_payload(
         inputs_block = raw.get("inputs", {})
         if not isinstance(inputs_block, dict):
             raise ValueError(
-                f"Formula {name!r} 'inputs' must be a table mapping binding "
-                f"names to {{ kind = \"...\" }} entries"
+                f"Formula {name!r} 'inputs' must be a table mapping binding names to {{ kind = \"...\" }} entries"
             )
         input_kinds = {}
         for binding, spec in inputs_block.items():
             if not isinstance(spec, dict) or "kind" not in spec:
-                raise ValueError(
-                    f"Formula {name!r} input {binding!r} must be "
-                    f"{{ kind = \"...\" }}"
-                )
+                raise ValueError(f"Formula {name!r} input {binding!r} must be {{ kind = \"...\" }}")
             input_kinds[binding] = lattice.get(str(spec["kind"]))
 
         output_kind = lattice.get(output_kind_name)
-
 
         formulas.append(
             KindFormula(

@@ -8,6 +8,7 @@ ucon.core.exceptions
 
 Exception classes for the ucon core layer.
 """
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -20,6 +21,7 @@ if TYPE_CHECKING:
 
 class DimensionNotCovered(Exception):
     """Raised when a BaseUnits mapping doesn't cover a requested dimension."""
+
     pass
 
 
@@ -282,11 +284,7 @@ class UnitsNotNormalizable(Exception):
         self.operation = operation
         left_name = getattr(left, "name", None) or repr(left)
         right_name = getattr(right, "name", None) or repr(right)
-        missing = [
-            getattr(u, "name", None) or repr(u)
-            for u in (left, right)
-            if getattr(u, "base_form", None) is None
-        ]
+        missing = [getattr(u, "name", None) or repr(u) for u in (left, right) if getattr(u, "base_form", None) is None]
         super().__init__(
             f"Cannot {operation} {left_name!r} and {right_name!r} without "
             f"converting first: {' and '.join(repr(m) for m in missing)} "
@@ -383,8 +381,7 @@ class ScalarArithmeticRefused(Exception):
             "scaling the coordinate raises the quantity to a power"
         ),
         'point': (
-            "an interval coordinate with no true zero, so scaling it "
-            "scales an arbitrary origin along with the quantity"
+            "an interval coordinate with no true zero, so scaling it scales an arbitrary origin along with the quantity"
         ),
     }
 
@@ -399,9 +396,7 @@ class ScalarArithmeticRefused(Exception):
         self.operation = operation
         self.scale_class = scale_class
         name = getattr(unit, "name", None) or repr(unit)
-        why = self._WHY.get(
-            scale_class, "not a ratio-scale coordinate"
-        )
+        why = self._WHY.get(scale_class, "not a ratio-scale coordinate")
         super().__init__(
             f"Cannot {operation} {name!r} by a scalar: it is {why}. "
             f"`x * 2` is `x + x`, which this coordinate does not define. "

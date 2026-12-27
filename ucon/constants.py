@@ -30,6 +30,7 @@ Dimension.energy
 >>> F.uncertainty is not None
 True
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -76,6 +77,7 @@ class Constant:
     >>> speed_of_light.as_number()
     <299792458 m/s>
     """
+
     symbol: str
     name: str
     value: float
@@ -418,9 +420,38 @@ __all__ = [
     'planck_time',
     'planck_temperature',
     # Unicode aliases
-    'c', 'h', 'ℏ', 'e', 'k_B', 'N_A', 'G', 'α', 'ε₀', 'μ₀', 'mₑ', 'mₚ', 'mₙ', 'σ', 'R',
-    'gₙ', 'Eₕ', 'a₀',
+    'c',
+    'h',
+    'ℏ',
+    'e',
+    'k_B',
+    'N_A',
+    'G',
+    'α',
+    'ε₀',
+    'μ₀',
+    'mₑ',
+    'mₚ',
+    'mₙ',
+    'σ',
+    'R',
+    'gₙ',
+    'Eₕ',
+    'a₀',
     # ASCII aliases
-    'hbar', 'alpha', 'epsilon_0', 'mu_0', 'm_e', 'm_p', 'm_n',
-    'g_n', 'g_0', 'E_h', 'a_0', 'm_P', 'l_P', 't_P', 'T_P',
+    'hbar',
+    'alpha',
+    'epsilon_0',
+    'mu_0',
+    'm_e',
+    'm_p',
+    'm_n',
+    'g_n',
+    'g_0',
+    'E_h',
+    'a_0',
+    'm_P',
+    'l_P',
+    't_P',
+    'T_P',
 ]

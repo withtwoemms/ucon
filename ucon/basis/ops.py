@@ -40,17 +40,13 @@ if TYPE_CHECKING:
     from ucon.system import UnitSystem
 
 
-def _resolve_graph(
-    *, system: "UnitSystem | None", graph: BasisGraph | None
-) -> BasisGraph:
+def _resolve_graph(*, system: "UnitSystem | None", graph: BasisGraph | None) -> BasisGraph:
     """Pick the BasisGraph to consult.
 
     Preference order: explicit ``graph`` > ``system.basis_graph`` >
     ContextVar-scoped active graph > standard graph (bootstrap fallback).
     """
-    return resolve_basis_graph(
-        graph=graph, system=system, fallback=_build_standard_basis_graph
-    )
+    return resolve_basis_graph(graph=graph, system=system, fallback=_build_standard_basis_graph)
 
 
 def unify(
@@ -123,8 +119,7 @@ def unify(
             continue
 
     raise BasisMismatch(
-        f"Cannot unify vectors from different bases: "
-        f"'{a.basis.name}' and '{b.basis.name}'",
+        f"Cannot unify vectors from different bases: '{a.basis.name}' and '{b.basis.name}'",
         left=a.basis,
         right=b.basis,
         op="unify",

@@ -63,10 +63,7 @@ class AspectForest:
                 if existing is None:
                     self._by_name[node.name] = node
                 elif existing is not node:
-                    raise AspectError(
-                        f"Duplicate aspect name {node.name!r}: two distinct "
-                        f"nodes share it"
-                    )
+                    raise AspectError(f"Duplicate aspect name {node.name!r}: two distinct nodes share it")
                 node = node.parent
 
         # root-only field validation
@@ -102,9 +99,7 @@ class AspectForest:
                     mirror(member)
                 self._engines[root_name] = KindLattice(mirrored.values())
             except KindError as exc:
-                raise AspectError(
-                    f"Invalid aspect family {root_name!r}: {exc}"
-                ) from exc
+                raise AspectError(f"Invalid aspect family {root_name!r}: {exc}") from exc
 
     # ---------- lookups ----------
 
@@ -154,9 +149,7 @@ class AspectForest:
         try:
             node, policy = engine.lca(engine.get(a.name), engine.get(b.name))
         except KindError as exc:
-            raise AspectError(
-                f"Aspect resolution failed in family {family_a!r}: {exc}"
-            ) from exc
+            raise AspectError(f"Aspect resolution failed in family {family_a!r}: {exc}") from exc
         return self.get(node.name), policy
 
     def join(self, a: Aspect, b: Aspect) -> Aspect:

@@ -46,8 +46,7 @@ class Vector:
     def __post_init__(self) -> None:
         if len(self.components) != len(self.basis):
             raise ValueError(
-                f"Vector has {len(self.components)} components but "
-                f"basis '{self.basis.name}' has {len(self.basis)}"
+                f"Vector has {len(self.components)} components but basis '{self.basis.name}' has {len(self.basis)}"
             )
         object.__setattr__(self, '_hash_cache', hash((self.basis, self.components)))
 
@@ -100,8 +99,7 @@ class Vector:
         """
         if self.basis != other.basis:
             raise BasisMismatch(
-                f"Cannot multiply vectors from different bases: "
-                f"'{self.basis.name}' and '{other.basis.name}'",
+                f"Cannot multiply vectors from different bases: '{self.basis.name}' and '{other.basis.name}'",
                 left=self.basis,
                 right=other.basis,
                 op="multiply",
@@ -122,8 +120,7 @@ class Vector:
         """
         if self.basis != other.basis:
             raise BasisMismatch(
-                f"Cannot divide vectors from different bases: "
-                f"'{self.basis.name}' and '{other.basis.name}'",
+                f"Cannot divide vectors from different bases: '{self.basis.name}' and '{other.basis.name}'",
                 left=self.basis,
                 right=other.basis,
                 op="divide",

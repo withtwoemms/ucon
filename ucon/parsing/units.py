@@ -26,6 +26,7 @@ Grammar
     exponent   := INTEGER | '-' INTEGER | '⁻'? SUPERSCRIPT+
 
 """
+
 from __future__ import annotations
 
 import re
@@ -171,8 +172,7 @@ class _UnitParser:
             return self._parse_unit_atom()
 
         # Bare '1' as dimensionless identity (e.g., "1/mol")
-        if (self.current_token.type == _TokenType.NUMBER
-                and self.current_token.value == '1'):
+        if self.current_token.type == _TokenType.NUMBER and self.current_token.value == '1':
             self._advance()
             return self.unit_product_cls({})
 

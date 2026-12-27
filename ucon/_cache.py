@@ -27,6 +27,7 @@ fall through to TOML.
 
 **Disable:** set ``UCON_NO_CACHE=1`` to bypass all cache reads and writes.
 """
+
 from __future__ import annotations
 
 import marshal
@@ -53,6 +54,7 @@ _HEADER_SIZE = struct.calcsize(_HEADER_FMT)
 from ucon.aspects.forest import AspectForest
 from ucon.aspects.types import Aspect, MultPolicy
 from ucon.kinds.types import JoinPolicy
+
 
 def _env_disabled() -> bool:
     return os.environ.get("UCON_NO_CACHE", "").strip() in ("1", "true", "yes")
@@ -88,9 +90,7 @@ def load_cached_graph(toml_path: Path) -> "Graph | None":
         # Validate header
         from ucon.serialization import FORMAT_VERSION
 
-        magic, fmt_ver, py_major, py_minor, cache_ver, _reserved = struct.unpack(
-            _HEADER_FMT, data[:_HEADER_SIZE]
-        )
+        magic, fmt_ver, py_major, py_minor, cache_ver, _reserved = struct.unpack(_HEADER_FMT, data[:_HEADER_SIZE])
         if magic != _MAGIC:
             return None
 
@@ -138,9 +138,7 @@ def write_cached_graph(graph: "Graph", toml_path: Path) -> bool:
         )
 
         cache_path = toml_path.with_suffix(".cache")
-        fd, tmp = tempfile.mkstemp(
-            dir=str(cache_path.parent), suffix=".cache.tmp"
-        )
+        fd, tmp = tempfile.mkstemp(dir=str(cache_path.parent), suffix=".cache.tmp")
         try:
             os.write(fd, header + payload)
             os.close(fd)
@@ -293,7 +291,12 @@ def _to_primitives(graph: "Graph") -> dict:
             "_t": "D",
             "n": dim.name,
             "b": dim.vector.basis.name,
-            "v": tuple(int(c) if isinstance(c, (int, Fraction)) and (not isinstance(c, Fraction) or c.denominator == 1) else _fraction_to_prim(Fraction(c)) for c in dim.vector.components),
+            "v": tuple(
+                int(c)
+                if isinstance(c, (int, Fraction)) and (not isinstance(c, Fraction) or c.denominator == 1)
+                else _fraction_to_prim(Fraction(c))
+                for c in dim.vector.components
+            ),
             "s": dim.symbol,
             "tag": dim.tag,
         }
@@ -308,24 +311,20 @@ def _to_primitives(graph: "Graph") -> dict:
                     "_t": "TC" if is_cb else "T",
                     "s": src_basis.name,
                     "t": tgt_basis.name,
-                    "m": tuple(
-                        tuple(_fraction_to_prim(Fraction(e)) for e in row)
-                        for row in transform.matrix
-                    ),
+                    "m": tuple(tuple(_fraction_to_prim(Fraction(e)) for e in row) for row in transform.matrix),
                 }
                 if is_cb:
                     bindings = []
                     for b in transform.bindings:
-                        bindings.append({
-                            "sc": b.source_component.name,
-                            "te_b": b.target_expression.basis.name,
-                            "te_c": tuple(
-                                _fraction_to_prim(Fraction(c))
-                                for c in b.target_expression.components
-                            ),
-                            "cs": b.constant_symbol,
-                            "exp": _fraction_to_prim(b.exponent),
-                        })
+                        bindings.append(
+                            {
+                                "sc": b.source_component.name,
+                                "te_b": b.target_expression.basis.name,
+                                "te_c": tuple(_fraction_to_prim(Fraction(c)) for c in b.target_expression.components),
+                                "cs": b.constant_symbol,
+                                "exp": _fraction_to_prim(b.exponent),
+                            }
+                        )
                     td["bindings"] = bindings
                 out[f"t:{t_idx}"] = td
                 t_idx += 1
@@ -384,7 +383,6 @@ def _to_primitives(graph: "Graph") -> dict:
 
     # --- Pass 5b: Formulas ---
     if hasattr(graph, '_formula_registry') and graph._formula_registry is not None:
-
         for formula in graph._formula_registry:
             out[f"f:{formula.name}"] = {
                 "_t": "F",
@@ -460,10 +458,12 @@ def _to_primitives(graph: "Graph") -> dict:
                 for dst_node, edge_map in graph._unit_edges[dim][rebased].items():
                     if isinstance(dst_node, RebasedUnit):
                         continue
-                    dst_edges.append({
-                        "dst": dst_node.name,
-                        "map": _map_to_prim(edge_map),
-                    })
+                    dst_edges.append(
+                        {
+                            "dst": dst_node.name,
+                            "map": _map_to_prim(edge_map),
+                        }
+                    )
             out[f"rb:{rb_idx}"] = {
                 "_t": "RB",
                 "orig": orig_unit.name,
@@ -478,11 +478,13 @@ def _to_primitives(graph: "Graph") -> dict:
     for ctx_name, ctx in graph._contexts.items():
         edges = []
         for edge in ctx.edges:
-            edges.append({
-                "src": _unit_ref(edge.src),
-                "dst": _unit_ref(edge.dst),
-                "map": _map_to_prim(edge.map),
-            })
+            edges.append(
+                {
+                    "src": _unit_ref(edge.src),
+                    "dst": _unit_ref(edge.dst),
+                    "map": _map_to_prim(edge.map),
+                }
+            )
         out[f"cx:{ctx_name}"] = {
             "_t": "CX",
             "n": ctx.name,
@@ -505,12 +507,14 @@ def _serialize_product_key(key: tuple) -> list:
     for item in key:
         # Each item is (name, dimension, scale, exp)
         name, dim, scale, exp = item
-        result.append((
-            name,
-            dim.name if hasattr(dim, "name") else str(dim),
-            scale.value.parts() if hasattr(scale, "value") else (10, 0),
-            exp,
-        ))
+        result.append(
+            (
+                name,
+                dim.name if hasattr(dim, "name") else str(dim),
+                scale.value.parts() if hasattr(scale, "value") else (10, 0),
+                exp,
+            )
+        )
     return result
 
 
@@ -547,13 +551,9 @@ def _prim_to_map(d: dict) -> "Map":
     if t == "A":
         return AffineMap(a=d["a"], b=d["b"], rel_uncertainty=d.get("u", 0.0))
     if t == "LG":
-        return LogMap(
-            scale=d["sc"], base=d["ba"], reference=d["ref"], offset=d["off"]
-        )
+        return LogMap(scale=d["sc"], base=d["ba"], reference=d["ref"], offset=d["off"])
     if t == "EX":
-        return ExpMap(
-            scale=d["sc"], base=d["ba"], reference=d["ref"], offset=d["off"]
-        )
+        return ExpMap(scale=d["sc"], base=d["ba"], reference=d["ref"], offset=d["off"])
     if t == "R":
         return ReciprocalMap(a=d["a"], rel_uncertainty=d.get("u", 0.0))
     if t == "P":
@@ -572,9 +572,7 @@ def _prim_to_map(d: dict) -> "Map":
     raise ValueError(f"Unknown map type: {t}")
 
 
-def _resolve_unit_ref(
-    ref: dict, unit_map: "dict[str, Unit]"
-) -> "Unit | UnitProduct":
+def _resolve_unit_ref(ref: dict, unit_map: "dict[str, Unit]") -> "Unit | UnitProduct":
     """Resolve a serialized unit reference to a Unit or UnitProduct."""
     from ucon.core import Scale, UnitFactor, UnitProduct
 
@@ -661,15 +659,18 @@ def _from_primitives(raw: dict) -> "Graph":
             for bd in val["bindings"]:
                 te_basis = basis_map[bd["te_b"]]
                 te_components = tuple(
-                    Fraction(c[0], c[1]) if isinstance(c, (list, tuple)) else Fraction(c)
-                    for c in bd["te_c"]
+                    Fraction(c[0], c[1]) if isinstance(c, (list, tuple)) else Fraction(c) for c in bd["te_c"]
                 )
-                bindings.append(ConstantBinding(
-                    source_component=BasisComponent(bd["sc"], symbol=None),
-                    target_expression=Vector(te_basis, te_components),
-                    constant_symbol=bd["cs"],
-                    exponent=Fraction(bd["exp"][0], bd["exp"][1]) if isinstance(bd["exp"], (list, tuple)) else Fraction(bd["exp"]),
-                ))
+                bindings.append(
+                    ConstantBinding(
+                        source_component=BasisComponent(bd["sc"], symbol=None),
+                        target_expression=Vector(te_basis, te_components),
+                        constant_symbol=bd["cs"],
+                        exponent=Fraction(bd["exp"][0], bd["exp"][1])
+                        if isinstance(bd["exp"], (list, tuple))
+                        else Fraction(bd["exp"]),
+                    )
+                )
             transform = ConstantBoundBasisTransform(
                 source=src_basis,
                 target=tgt_basis,
@@ -787,15 +788,17 @@ def _from_primitives(raw: dict) -> "Graph":
             else:
                 output_kind = kind_obj_map.get(fd["ok"])
                 if output_kind is not None:
-                    formulas.append(KindFormula(
-                        name=fd["n"],
-                        expression=fd["e"],
-                        input_kinds=input_kinds,
-                        output_kind=output_kind,
-                        generalizes=fd.get("g", False),
-                        commutative=fd.get("c", True),
-                        notes=fd.get("no", ""),
-                    ))
+                    formulas.append(
+                        KindFormula(
+                            name=fd["n"],
+                            expression=fd["e"],
+                            input_kinds=input_kinds,
+                            output_kind=output_kind,
+                            generalizes=fd.get("g", False),
+                            commutative=fd.get("c", True),
+                            notes=fd.get("no", ""),
+                        )
+                    )
         if formulas:
             graph._formula_registry = FormulaRegistry(formulas)
 
@@ -920,6 +923,7 @@ def _build_aspects_recursive(
     there is no dim_map; ``applies_to`` and ``multiplication_policy`` are
     root-only and round-trip as declared.
     """
+
     def _build(name: str) -> "Aspect":
         if name in obj_map:
             return obj_map[name]
@@ -970,9 +974,7 @@ def _build_kinds_recursive(
         _build(name)
 
 
-def _deserialize_product_key(
-    ser: list, unit_map: "dict[str, Unit]"
-) -> "UnitProduct | None":
+def _deserialize_product_key(ser: list, unit_map: "dict[str, Unit]") -> "UnitProduct | None":
     """Reconstruct a UnitProduct from a serialized product key."""
     from ucon.core import Scale, UnitFactor, UnitProduct
 
@@ -995,9 +997,7 @@ def _deserialize_product_key(
     return UnitProduct(factors)
 
 
-def _deserialize_product_tuple_key(
-    ser: list, unit_map: "dict[str, Unit]"
-) -> "tuple | None":
+def _deserialize_product_tuple_key(ser: list, unit_map: "dict[str, Unit]") -> "tuple | None":
     """Reconstruct a product key tuple from serialized form.
 
     The product key is a hashable tuple of (name, dimension, scale, exp)

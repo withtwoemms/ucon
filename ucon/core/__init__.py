@@ -11,6 +11,7 @@ Core types for the ucon unit system.
 This package re-exports all public symbols from its submodules for
 backward compatibility. ``from ucon.core import Unit`` continues to work.
 """
+
 from ucon.core._parsing_graph import _get_parsing_graph, _parsing_graph
 from ucon.core.exceptions import (
     DimensionNotCovered,

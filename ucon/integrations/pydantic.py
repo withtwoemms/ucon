@@ -46,10 +46,7 @@ try:
     from pydantic.json_schema import JsonSchemaValue
     from pydantic_core import CoreSchema, core_schema
 except ImportError as e:
-    raise ImportError(
-        "Pydantic v2 is required for ucon.pydantic. "
-        "Install with: pip install ucon[pydantic]"
-    ) from e
+    raise ImportError("Pydantic v2 is required for ucon.pydantic. Install with: pip install ucon[pydantic]") from e
 
 from ucon.core import Dimension
 from ucon.core import Number as _Number
@@ -108,8 +105,7 @@ def _validate_number(v: Any) -> _Number:
         )
 
     raise ValueError(
-        f"Cannot parse Number from {type(v).__name__}. "
-        "Expected Number instance or dict with 'quantity' field."
+        f"Cannot parse Number from {type(v).__name__}. Expected Number instance or dict with 'quantity' field."
     )
 
 
@@ -147,31 +143,29 @@ def _serialize_number(n: _Number) -> dict:
 
 def _make_dimension_validator(dimension: Dimension):
     """Create a validator function for a specific dimension."""
+
     def validate_dimension(n: _Number) -> _Number:
         actual_dim = n.unit.dimension if n.unit else Dimension.none
         if actual_dim != dimension:
-            raise ValueError(
-                f"expected dimension '{dimension.name}', got '{actual_dim.name}'"
-            )
+            raise ValueError(f"expected dimension '{dimension.name}', got '{actual_dim.name}'")
         return n
+
     return validate_dimension
 
 
 def _make_kind_validator(kind: Kind):
     """Create a validator function for a specific kind constraint."""
+
     def validate_kind(n: _Number) -> _Number:
         if n.kind is None:
-            raise ValueError(
-                f"expected kind '{kind.name}', got unkinded Number"
-            )
+            raise ValueError(f"expected kind '{kind.name}', got unkinded Number")
         if n.kind != kind:
             # Descendant check via active lattice
             lattice = active_kinds()
             if not lattice.is_descendant(n.kind, kind):
-                raise ValueError(
-                    f"expected kind '{kind.name}', got '{n.kind.name}'"
-                )
+                raise ValueError(f"expected kind '{kind.name}', got '{n.kind.name}'")
         return n
+
     return validate_kind
 
 
@@ -213,11 +207,13 @@ class _NumberPydanticAnnotation:
             validators.append(_make_kind_validator(self.kind))
 
         if validators:
+
             def validate_with_constraints(v: Any) -> _Number:
                 n = _validate_number(v)
                 for check in validators:
                     n = check(n)
                 return n
+
             validator = validate_with_constraints
         else:
             validator = _validate_number
@@ -272,6 +268,7 @@ class _NumberType:
     When subscripted, validation will fail if the parsed Number does not
     satisfy the constraint(s).
     """
+
     _extra_validators: tuple = ()
 
     def __init_subclass__(cls, **kwargs):
@@ -297,10 +294,7 @@ class _NumberType:
             if dim is not None or kind is not None:
                 annotations = tuple([_NumberPydanticAnnotation(dimension=dim, kind=kind)] + list(cls._extra_validators))
                 return _AnnotatedAlias(_Number, annotations)
-        raise TypeError(
-            f"Number[...] requires a Dimension, Kind, or (Dimension, Kind) tuple, "
-            f"got {type(key).__name__}"
-        )
+        raise TypeError(f"Number[...] requires a Dimension, Kind, or (Dimension, Kind) tuple, got {type(key).__name__}")
 
     @classmethod
     def __get_pydantic_core_schema__(
@@ -337,8 +331,10 @@ def constrained_number(*validators):
         class Model(BaseModel):
             value: PositiveNumber[Dimension.time]  # positive time value
     """
+
     class ConstrainedNumber(_NumberType):
         _extra_validators = validators
+
     return ConstrainedNumber
 
 
