@@ -63,38 +63,54 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **ROADMAP's v2.4.6 row rewritten against the release's own measurements**
-  (#430). The row described merged work in the future tense and carried the
-  projections that preceded the figures: #410's memo hit was quoted at 0.038 us
-  and ~119x ahead of pint, where it measures 0.46-0.52 us and ~11-12x ahead —
-  the projection priced the dict lookup without `parse_unit`'s call frame and
-  two ContextVar reads; #411 was quoted at 1.53x and delivered 1.806x; #409's
-  2.98x ceiling is now its declined 1.45x, with #423, #425 and #428 added since
-  none existed when the row was written. The status is `Awaiting tag`.
+- **ROADMAP's v2.4.6 row and performance section rewritten against the
+  release's measurements** (#417, #430). The row was written before the work was
+  done and corrected twice while it was being measured. This entry replaces all
+  three, because the section should record where the row landed rather than
+  narrate its drafts.
 
-  *Where the performance line lands* is rewritten with it. Its three-way table
-  was re-run (2026-12-27, pint 0.26.2 / astropy 8.0.3 / numpy 2.4.2) rather than
-  spliced, because `benchmark-compare` times everything in one process — which
-  makes a row's three cells comparable to each other and makes any cell
-  incomparable to the same cell in another run. A second table records the
-  release against the `2.4.5` tag through `make benchmark-regression`. Two
-  claims that were true when written are now false and are gone: that ucon
-  "does not memoize parsing", and that it "is not fast at being handed strings
-  repeatedly".
+  | projected | measured |
+  |---|---|
+  | #410's memo hit at 0.038 us, ~119x ahead of pint | **0.46-0.52 us**, ~**11-12x** ahead |
+  | #411 at 1.53x on a compound conversion | **1.806x** |
+  | #409's ceiling at 3.94x, then 2.98x, then 3.04x | **1.45x**, declined and moved to v2.5.0 |
 
-  Two unbolded rows are kept deliberately: `resolve.cold-compound` at **1.01x**,
-  because the release stopped ucon parsing twice rather than making it parse
-  faster, and `convert.scalar` at **0.98x**, because a conversion between two
-  already-resolved units costs what it cost at 2.4.5 — that was #409's path, and
-  #409 was declined.
+  #409's chain is the instructive one. The 3.94x assumed a 1.39 us target that
+  was `NumberArray`'s cached-factor path, which pays no per-element tail, while
+  the scalar tail is 1.775 us and is not memoizable; every later projection was
+  built by subtracting component timings and every one of them overshot, until
+  the thing was built and measured at 1.45x — from the comparison fixes alone,
+  with no memo and no new state. #410's 0.038 us was the same mistake in
+  miniature: it priced the dict lookup without `parse_unit`'s call frame and the
+  two ContextVar reads around it.
 
-- **The array path's margin over bare numpy was misstated as 1.02x** (#430).
-  No measurement in either ROADMAP table supports it: the array table's own
-  figures divide to **1.10x** (1382.9 us against 1252.5) and the earlier
-  three-way table's to 1.08x. The overhead is a constant rather than a
-  proportion, so the honest statement is that it shrinks with N — 9.36x at
-  N=10**3, 1.24x at N=10**5, 1.10x at N=10**6 — and the conclusion the row drew
-  from it is unchanged: the array path needed no work.
+  The three-way table (ucon / pint 0.26.2 / astropy 8.0.3) arrived with the
+  earlier correction and was **re-run 2026-12-27 rather than spliced**:
+  `benchmark-compare` times every operation in one process, which is what makes
+  a row's three cells comparable to each other and any cell incomparable to the
+  same cell in another run. A second table records the release against the
+  `2.4.5` tag through `make benchmark-regression`, which isolates each case and
+  calibrates with a control. What the earlier correction established is kept —
+  pint already ships the cache #409 proposed and is **4.50x** behind on the same
+  scalar conversion, so ucon's lead there is `_convert_via_base_form`'s
+  build-time prefactors rather than caching. Two claims #410 made false are
+  gone: that ucon "does not memoize parsing", and that it "is not fast at being
+  handed strings repeatedly".
+
+  Two unbolded rows are kept on purpose. `resolve.cold-compound` at **1.01x**
+  says the release stopped ucon parsing twice rather than making it parse
+  faster. `convert.scalar` at **0.98x** and `convert.cross-dimension` at
+  **0.99x** say a conversion between two already-resolved units costs what it
+  cost at 2.4.5 — that path was #409's, and #409 was declined.
+
+  **One pre-existing error, corrected:** the array path's margin over bare numpy
+  was stated as 1.02x / "within 2%" in both the row and the section. No
+  measurement in either table supports it — the array table's own figures divide
+  to **1.10x** (1382.9 us against 1252.5), the earlier three-way table's to
+  1.08x, and the 2026-12-27 run to 1.12x. The overhead is a constant rather than
+  a proportion, so it reads as a trend: 9.36x at N=10^3, 1.24x at N=10^5, 1.10x
+  at N=10^6. The conclusion the row drew is unchanged — the array path needed no
+  work.
 
 - **Unit resolution is memoized per `UnitSystem`** (#410). `parse_unit` re-parsed
   the same string on every call; it now consults a `ResolutionCache` held on the
@@ -137,17 +153,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   returned `UnitProduct` must be treated as read-only; enforcement of that is
   #421. Derived systems (`with_unit`, `extend`) start cold, and resolution
   during bootstrap — before any system is active — runs uncached.
-
-- **ROADMAP's v2.4.6 row corrected against measurement**, and its performance
-  section extended to a three-way table. #409's ceiling is **2.98x**, not the
-  3.94x previously claimed: the 1.39 us target was `NumberArray`'s
-  cached-factor path, which pays no per-element tail, while the scalar tail is
-  1.775 us and is not memoizable. #410's figure is a range — 7.95x behind pint
-  on `m/s`, 21.65x on `kg*m/s^2` — not a single 11.25x. #411 is two defects,
-  `shorthand` and an uncached `__hash__`. The row also recorded that pint
-  already ships the cache #409 proposes and is still 4.68x behind on the same
-  conversion, so ucon's scalar lead is `_convert_via_base_form`'s build-time
-  prefactors rather than caching.
 
 - **`UnitProduct` memoizes `shorthand` and `__hash__` on the instance** (#411).
   Both were recomputed on every access: `shorthand` rebuilt a list of factor
