@@ -22,6 +22,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Unit resolution is memoized per `UnitSystem`** (#410). `parse_unit` re-parsed
+  the same string on every call; it now consults a `ResolutionCache` held on the
+  system that resolved it (`UnitSystem._resolution_cache`, beside
+  `_algebra_cache`, both exported from `ucon.system`). This was the one place a
+  comparable library was meaningfully ahead — pint memoizes `parse_units` and
+  ucon did not — and closing it reverses the comparison rather than narrowing it.
+
+  Measured per case in its own process, best of five, toggling the source in
+  place: `parse_unit('kg*m/s^2')` **320.74x** (117.8396 -> 0.3674 us),
+  `parse_unit('m/s')` **100.90x** (36.2647 -> 0.3594 us), `parse_unit('ft')`
+  **6.83x** (2.6170 -> 0.3830 us), and through the system's own entry point
+  `UnitSystem.resolve_unit` **356.32x**, **97.73x** and **8.15x** on the same
+  three. End to end that is **1.58x** on `Number.to('ft')` (13.3435 -> 8.4329 us)
+  and **7.54x** on a compound string conversion (129.3432 -> 17.1529 us). Against
+  pint's own memo the warm figures are **12.11x** ahead on `m/s` and **15.09x**
+  on `kg*m/s^2`, because a ucon hit returns a built `UnitProduct` while pint's
+  returns a `UnitsContainer` it must still compose.
+
+  The memo is correct under three conditions, each pinned by test:
+
+  - **Scope.** A call with `system=` consults `system.units` before the globals
+    and may answer differently from a bare call, so the two keep separate
+    sub-caches (`scoped` and `plain`) on the same object. Both stay
+    string-keyed, so a hit is one dict lookup.
+  - **Parsing graph.** A graph-local registry shadows the globals, so the cache
+    records the graph its entries were resolved under and discards them when
+    that graph changes. Identity is the only usable test: `Graph` defines
+    `__eq__` and thereby nulls `__hash__`, so a graph cannot key a dict.
+  - **Registration.** `register_unit` and `register_priority_scaled_alias`
+    discard the active system's memo, because a registration can re-bind a
+    spelling that already resolved. A spelling that *failed* needs no
+    invalidation: only successes are memoized, so a newly registered name is
+    picked up with no clearing at all.
+
+  The key is the raw string, never a normalized form, because resolution is
+  case-sensitive in both registries — `fT` is femto-tesla and `ft` is foot.
+  Results are now **shared**: resolving the same string twice returns the same
+  object, as catalog units already did (`parse_unit('m') is units.meter`). A
+  returned `UnitProduct` must be treated as read-only; enforcement of that is
+  #421. Derived systems (`with_unit`, `extend`) start cold, and resolution
+  during bootstrap — before any system is active — runs uncached.
+
 - **ROADMAP's v2.4.6 row corrected against measurement**, and its performance
   section extended to a three-way table. #409's ceiling is **2.98x**, not the
   3.94x previously claimed: the 1.39 us target was `NumberArray`'s
