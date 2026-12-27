@@ -1677,12 +1677,14 @@ class UnitProduct:
     _from_unit_cache: dict[int, 'UnitProduct'] = {}
 
     @classmethod
-    def from_unit(cls, unit: Unit) -> 'UnitProduct':
-        """Wrap a plain Unit as a UnitProduct with Scale.one (cached)."""
+    def from_unit(cls, unit: Union[Unit, UnitFactor]) -> 'UnitProduct':
+        """Wrap a plain Unit (cached) or preserve an existing factor's scale."""
         uid = id(unit)
         cached = cls._from_unit_cache.get(uid)
         if cached is not None:
             return cached
+        if isinstance(unit, UnitFactor):
+            return cls({unit: 1})
         result = cls({UnitFactor(unit, Scale.one): 1})
         cls._from_unit_cache[uid] = result
         return result
@@ -2022,7 +2024,7 @@ class Number:
         <1.234 ± 0.005 m>
     """
     quantity: Union[float, int] = 1.0
-    unit: Union[Unit, UnitProduct] = None
+    unit: Union[Unit, UnitFactor, UnitProduct] = None
     uncertainty: Union[float, None] = None
     kind: Union[Kind, None] = None
     aspects: FrozenSet[Aspect] = frozenset()
@@ -2108,10 +2110,15 @@ class Number:
                 if bf is not None:
                     result *= bf.prefactor ** exp
             return result
-        bf = self.unit.base_form
+        unit = self.unit
+        result = self.quantity
+        if isinstance(unit, UnitFactor):
+            result = result * unit.scale.value.evaluated
+            unit = unit.unit
+        bf = unit.base_form
         if bf is not None:
-            return self.quantity * bf.prefactor
-        return self.quantity
+            return result * bf.prefactor
+        return result
 
     @property
     def canonical_magnitude(self) -> float:
@@ -2156,6 +2163,8 @@ class Number:
         >>> (kilometer(90) / hour(1)).base_signature
         (('meter', 1.0), ('second', -1.0))
         """
+        if isinstance(self.unit, UnitFactor):
+            return self.unit.unit.base_signature
         return self.unit.base_signature
 
     @property
@@ -2205,6 +2214,8 @@ class Number:
                 if not _is_leaf(uf.unit):
                     return False
             return True
+        if isinstance(self.unit, UnitFactor):
+            return self.unit.scale is Scale.one and _is_leaf(self.unit.unit)
         return _is_leaf(self.unit)
 
     def to_base(self) -> 'Number':
@@ -2280,8 +2291,9 @@ class Number:
                 for key, base_exp in _decompose(uf.unit).items():
                     base_dict[key] = base_dict.get(key, 0.0) + base_exp * exp
         else:
-            for key, base_exp in _decompose(self.unit).items():
-                base_dict[key] = base_dict.get(key, 0.0) + base_exp
+            # The multiplier already includes a bare factor's scale.
+            unit = self.unit.unit if isinstance(self.unit, UnitFactor) else self.unit
+            base_dict = _decompose(unit)
 
         # Drop zero exponents
         base_dict = {k: e for k, e in base_dict.items() if abs(e) > 1e-12}
@@ -2376,20 +2388,23 @@ class Number:
         >>> mg(500).simplify()
         <0.5 g>
         """
-        if not isinstance(self.unit, UnitProduct):
+        unit = self.unit
+        if isinstance(unit, UnitFactor):
+            unit = UnitProduct.from_unit(unit)
+        if not isinstance(unit, UnitProduct):
             # Plain Unit already has no scale
             return Number(quantity=self.quantity, unit=self.unit,
                           uncertainty=self.uncertainty)._carry(self.aspects)
 
         # Compute the combined scale factor
-        scale_factor = self.unit.fold_scale()
+        scale_factor = unit.fold_scale()
 
         # Create new unit with all factors at Scale.one. Two factors of the
         # same unit at different scales normalize to the same key, so their
         # exponents must accumulate -- assigning would let the last one visited
         # stand in for the sum and leave a cancelling pair uncancelled.
         base_factors: dict[UnitFactor, float] = {}
-        for factor, exp in self.unit.factors.items():
+        for factor, exp in unit.factors.items():
             base_factor = UnitFactor(unit=factor.unit, scale=Scale.one)
             base_factors[base_factor] = base_factors.get(base_factor, 0.0) + exp
 
