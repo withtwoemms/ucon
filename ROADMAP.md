@@ -140,8 +140,10 @@ declined.
 v2.4.6 row reads.** pint already ships the cache #409 proposes:
 `_get_conversion_factor` (`pint/facets/plain/registry.py:856`) memoizes
 `(src, dst) → factor` in one of five `RegistryCache` tables, beside an
-optional pickled disk cache. With that cache live, pint is still **4.68×**
-behind ucon on the same scalar conversion. Ucon's margin comes from
+optional pickled disk cache. With that cache live, pint is still **4.50×**
+behind ucon on the same scalar conversion (25.316 µs against 5.624, the
+2026-12-27 run above; the 4.68× quoted here before came from the 2026-12-25
+one, and cells are not comparable across runs). Ucon's margin comes from
 `_convert_via_base_form` reducing any dimensionally-equivalent pair to
 `LinearMap(src_pre / dst_pre)` — one division over prefactors computed at
 catalog-build time and guarded by `make base-forms-check`. So #409 is
