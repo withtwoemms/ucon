@@ -11,6 +11,7 @@ from ucon import Ratio
 from ucon import Scale
 from ucon import Dimension
 from ucon import Unit
+from ucon import parse_unit
 from ucon import units
 from ucon.basis import Vector
 from ucon.core import UnitFactor, UnitProduct, _ScaleDescriptor
@@ -590,6 +591,38 @@ class TestUnitProduct(unittest.TestCase):
     nf = UnitFactor(unit=units.none, scale=Scale.one)
     velocity = UnitProduct({mf: 1, sf: -1})
     acceleration = UnitProduct({mf: 1, sf: -2})
+
+    def test_product_names_include_scales_and_powers(self):
+        for expression, name in (
+            ("kg", "kilogram"),
+            ("MiB", "mebibyte"),
+            ("mg/kg", "milligram/kilogram"),
+            ("kg*m/(s^2*A)", "kilogram·meter/(second²·ampere)"),
+            ("1/s", "1/second"),
+            ("m/m", "1"),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(parse_unit(expression).name, name)
+
+    def test_product_from_unit_keeps_its_name(self):
+        product = UnitProduct.from_unit(parse_unit("Gy"))
+        self.assertEqual(product.name, "gray")
+        self.assertEqual(str(product), "Gy")
+        self.assertEqual(repr(product), "<UnitProduct Gy>")
+
+    def test_product_name_falls_back_to_a_symbol_without_a_unit_name(self):
+        unit = Unit(dimension=Dimension.length, aliases=("X",))
+        product = UnitProduct({UnitFactor(unit, Scale.kilo): 1})
+        self.assertEqual(product.name, "kX")
+
+    def test_arithmetic_result_has_a_readable_unit(self):
+        speed = units.meter(10) / units.second(2)
+        self.assertEqual(speed.unit.name, "meter/second")
+        self.assertEqual(str(speed.unit), "m/s")
+
+    def test_product_str_uses_shorthand_without_the_debug_wrapper(self):
+        self.assertEqual(str(self.acceleration), "m/s²")
+        self.assertEqual(repr(self.acceleration), "<UnitProduct m/s²>")
 
     def test_composite_unit_collapses_to_unit(self):
         cu = UnitProduct({self.mf: 1})

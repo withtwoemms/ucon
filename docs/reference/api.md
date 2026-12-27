@@ -1098,7 +1098,15 @@ up = UnitProduct({
 |----------|------|-------------|
 | `factors` | dict[UnitFactor, float] | Factor-to-exponent mapping |
 | `dimension` | Dimension | Combined dimension |
-| `shorthand` | str | Formatted string (e.g., "m/s") |
+| `name` | str | Full factor names with scale prefixes, e.g. `kilometer/second` |
+| `shorthand` | str | Compact symbols used by `str()`, e.g. `km/s` |
+
+```python
+velocity.name      # "meter/second"
+str(velocity)      # "m/s"
+repr(velocity)     # "<UnitProduct m/s>"
+km.name            # "kilometer"
+```
 
 ---
 
