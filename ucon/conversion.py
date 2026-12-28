@@ -1117,12 +1117,21 @@ class Graph:
         Visited state is keyed by ``(node, carried_license)`` so a node
         reachable both definitionally and through a dated table is explored
         under each, rather than the first arrival foreclosing the other.
+
+        Exhausting the queue having declined at least one edge on
+        :meth:`_admits` raises :class:`ContingentCompositionRefused` rather
+        than :class:`ConversionNotFound`, mirroring
+        :meth:`_bfs_convert_cross_dimensional`. The distinction is
+        load-bearing: :meth:`convert` retries a *miss* in product space,
+        where no contingent filtering applies, so a refusal reported as a
+        miss would be composed anyway.
         """
         if dim not in self._unit_edges:
             raise ConversionNotFound(f"No edges for dimension {dim}")
 
         visited: dict = {(start, None): LinearMap.identity()}
         queue = deque([(start, None)])
+        blocked: set = set()
 
         while queue:
             current, carried = queue.popleft()
@@ -1134,6 +1143,9 @@ class Graph:
             for neighbor, edge_map in self._unit_edges[dim][current].items():
                 license_ = self._contingent_license(current, neighbor)
                 if not self._admits(carried, license_):
+                    # Two dated tables in one path would invent a rate
+                    # neither published, with no well-defined date.
+                    blocked.update((carried, license_))
                     continue
                 next_carried = carried or license_
                 if (neighbor, next_carried) in visited:
@@ -1146,6 +1158,17 @@ class Graph:
                     return composed, next_carried
 
                 queue.append((neighbor, next_carried))
+
+        if blocked:
+            # A path existed and was declined, which is a different fact
+            # from no path existing. ``convert`` retries a miss in product
+            # space, where no contingent filtering applies; a refusal must
+            # not be retried there.
+            raise ContingentCompositionRefused(
+                src=start,
+                dst=target,
+                contexts=tuple(sorted(c for c in blocked if c)),
+            )
 
         raise ConversionNotFound(f"No path from {start} to {target}")
 
