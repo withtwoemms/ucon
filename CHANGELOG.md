@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+
+- **A worked money ontology for the kind stratum** (#442,
+  `docs/internal/examples/money-kind-ontology.md`). The KOQ machinery exists so
+  a user can author an ontology whose semantics the type system then enforces,
+  and the tracked examples had no instance of one being authored — the reader
+  met `Kind`, `KindLattice`, `JoinPolicy` and `default_kind` without ever seeing
+  a tree that makes those parts mean something together. The example builds a
+  money lattice in which the currency is the *unit* and the kind says what the
+  money is: `income` declared `REFUSE` because gross, adjusted and taxable
+  income are three reports of one flow, `holding` and `liability` declared `LCA`
+  because distinct balances genuinely total. It then shows addition, claims and
+  a dated FX conversion each deferring to that tree — a `petrodollar` arrives in
+  euros still kinded `petrodollar`, because the rate table knows the price of a
+  dollar and nothing about what the money is. Licensing supplies provenance; the
+  lattice supplies semantics. Asserts shipped behavior only; no change to
+  `ucon/`.
+
 
 ## [2.4.6] - 2026-12-27
 
