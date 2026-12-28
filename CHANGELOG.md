@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A contingent-context refusal is no longer laundered into an
+  unlicensed path** (#440, `ucon/conversion.py`). `_admits` declines an
+  edge that would make a path draw on a second dated table, and
+  `_bfs_convert` applied it — but reported the exhausted search as a plain
+  `ConversionNotFound`. `convert()` treats a miss as grounds to retry in
+  product space, where no contingent filtering applies, so the refused
+  path was composed anyway and recorded `license_ = None`: a caller asking
+  `convert_with_license` was told every edge on it was definitional. Two
+  rate tables quoting different currencies against one hub therefore
+  produced a cross-rate neither published, with no date of its own.
+  `_bfs_convert` now raises `ContingentCompositionRefused` on a declined
+  exhaustion, exactly as `_bfs_convert_cross_dimensional` already did; a
+  genuine miss still raises `ConversionNotFound`, so the product-space
+  retry for package-bound composite edges is untouched. Every prior test
+  of the rule crossed dimensions, which is why the same-dimension arm went
+  uncovered; six tests now pin it.
+
 
 ## [2.4.6] - 2026-12-27
 
