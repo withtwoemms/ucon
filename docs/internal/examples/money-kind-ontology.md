@@ -41,31 +41,6 @@ is why it does not appear below.
 Putting any two of these in one stratum forces the duplication that the final
 section measures.
 
-### The interposition that looks right
-
-A reader meeting the role tree below asks where `currency` went, since currency
-is plainly a category of money. Interposing it as the sole child of `money` —
-`money → currency → {income, holding, liability}` — costs nothing behaviourally
-and reads well: `money` and `currency` stop being the same node, and the two
-refusals then separate, `currency` for a role mismatch against `money` for a
-category mismatch.
-
-It is declined because form is an aspect, not a kind. A `currency` node above
-the roles asserts that every role beneath it is a currency amount, and
-`AGI #commodity` — adjusted gross income received as compensation in kind — is a
-counterexample the aspect stratum is there to express. Worse, nothing
-cross-checks a kind against an aspect, so the contradiction is silent:
-
-```
-<5000.0 USD [adjusted_gross_income] #commodity>
-   kind ancestry: ['adjusted_gross_income', 'income', 'currency', 'money']
-   aspects:       ['commodity']
-   no exception raised
-```
-
-The interposition is sound in a world with exactly one form of money. It becomes
-a representable, meaningless state as soon as there are two.
-
 ## The role lattice
 
 ```
@@ -279,6 +254,31 @@ With `REFUSE`, AGI cannot be assembled from its own parts — it is
 unrepresentable. With `LCA`, the parts sum but arrive as `[money]`: the role is
 destroyed by the very aggregation that constitutes it. Neither setting survives,
 which is the argument for the split.
+
+### The interposition that looks right
+
+A reader meeting the role tree asks where `currency` went, since currency is
+plainly a category of money. Interposing it as the sole child of `money` —
+`money → currency → {income, holding, liability}` — costs nothing behaviourally
+and reads well: `money` and `currency` stop being the same node, and the two
+refusals then separate, `currency` for a role mismatch against `money` for a
+category mismatch.
+
+It is declined because form is an aspect, not a kind. A `currency` node above
+the roles asserts that every role beneath it is a currency amount, and
+`AGI #commodity` — adjusted gross income received as compensation in kind — is a
+counterexample the aspect stratum is there to express. Worse, nothing
+cross-checks a kind against an aspect, so the contradiction is silent:
+
+```
+<5000.0 USD [adjusted_gross_income] #commodity>
+   kind ancestry: ['adjusted_gross_income', 'income', 'currency', 'money']
+   aspects:       ['commodity']
+   no exception raised
+```
+
+The interposition is sound in a world with exactly one form of money. It becomes
+a representable, meaningless state as soon as there are two.
 
 ## Composition
 
