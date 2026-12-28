@@ -249,6 +249,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   non-identical operands.
 
 
+### Fixed
+
+- `Number(50.0, UnitFactor(meter, Scale.centi)).to_base()` now returns
+  `<0.5 m>` (#408). A bare factor keeps its scale when converting, simplifying
+  or reading `canonical_magnitude`. Base conversion also applies the underlying
+  unit's prefactor to both the quantity and its uncertainty.
+
 ## [2.4.5] - 2026-12-26
 
 ### Changed

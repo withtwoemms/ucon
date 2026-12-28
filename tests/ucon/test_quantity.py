@@ -754,6 +754,40 @@ class TestNumberCanonicalBaseForm(unittest.TestCase):
 
     # ----- to_base() -----
 
+    def test_to_base_bare_unit_factor(self):
+        length = Number(50.0, UnitFactor(units.meter, Scale.centi))
+        self.assertEqual(str(length), "<50.0 cm>")
+        base = length.to_base()
+        self.assertEqual(base.unit, units.meter)
+        self.assertAlmostEqual(base.quantity, 0.5)
+        self.assertAlmostEqual(length.canonical_magnitude, 0.5)
+        self.assertEqual(length.base_signature, base.base_signature)
+        self.assertFalse(length.in_base_form)
+
+    def test_bare_factor_combines_prefix_and_unit_prefactor(self):
+        mass = Number(50.0, UnitFactor(units.gram, Scale.milli), uncertainty=2.0)
+        base = mass.to_base()
+        self.assertEqual(base.unit, units.kilogram)
+        self.assertAlmostEqual(base.quantity, 0.00005, places=12)
+        self.assertAlmostEqual(base.uncertainty, 0.000002, places=12)
+
+    def test_explicit_conversion_of_bare_factor(self):
+        length = Number(50.0, UnitFactor(units.meter, Scale.centi))
+        self.assertAlmostEqual(length.to(units.meter).quantity, 0.5)
+
+    def test_simplifying_bare_factor_removes_only_the_prefix(self):
+        mass = Number(50.0, UnitFactor(units.gram, Scale.milli))
+        simplified = mass.simplify()
+        self.assertAlmostEqual(simplified.quantity, 0.05)
+        self.assertEqual(simplified.unit.shorthand, "g")
+
+    def test_bare_factor_on_unity_applies_scale_once(self):
+        ratio = Number(50.0, UnitFactor(units.one, Scale.of(10, -4)))
+        self.assertEqual(str(ratio), "<50.0 10^-4>")
+        base = ratio.to_base()
+        self.assertAlmostEqual(base.quantity, 0.005)
+        self.assertAlmostEqual(base.to_base().quantity, 0.005)
+
     def test_to_base_scaled_unit(self):
         """to_base() decomposes km to m with folded quantity."""
         km = Scale.kilo * units.meter
