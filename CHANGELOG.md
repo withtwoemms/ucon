@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `UnitProduct.name` now includes the names and scale prefixes of its
+  factors (#308). For example, `parse_unit("kg").name` returns `"kilogram"`
+  and `(units.meter / units.second).name` returns `"meter/second"`.
+  `str(product)` displays the shorthand (`m/s`), while `repr(product)`
+  keeps the debug form (`<UnitProduct m/s>`).
+
+## [2.4.6] - 2026-12-27
+
 ### Added
 
 - **`make benchmark-regression` — a ucon-against-ucon harness** (#428,
@@ -245,13 +255,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   identity must win over the residual check without bypassing it for
   non-identical operands.
 
-### Fixed
-
-- `UnitProduct.name` now includes the names and scale prefixes of its
-  factors (#308). For example, `parse_unit("kg").name` returns `"kilogram"`
-  and `(units.meter / units.second).name` returns `"meter/second"`.
-  `str(product)` displays the shorthand (`m/s`), while `repr(product)`
-  keeps the debug form (`<UnitProduct m/s>`).
 
 ## [2.4.5] - 2026-12-26
 
