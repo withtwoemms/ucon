@@ -9,12 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 
+- **The currency guide declares roles, not denominations** (#450,
+  `docs/guides/conversion-contexts.md`). The published section taught a kind per
+  denomination (`usd` and `eur` under a `money` root, with
+  `default_kind="usd"` on the unit) and presented the re-label on arrival as
+  the feature. That is the degenerate case: the kind of a dollar amount is a
+  role, and filling the slot with the denomination leaves nowhere to say what
+  the money is. The section now declares `holding` and `income` families with
+  the join policies that make them mean something, shows a dated rate
+  re-denominating a reserve balance without touching its role
+  (`<921400.0 EUR [reserve_balance]>`), and shows two balances totalling to
+  their `holding` parent while a balance plus an income refuses. Units declare
+  no `default_kind`. Every block runs as written.
+
 - **Two `[[kinds]]` examples stop making `equivalent_dose` a child of
   `absorbed_dose`** (#452, `docs/architecture/kind-of-quantity.md`,
   `docs/guides/migrating-to-v2.md`). The shipped catalog makes both children of
   `specific_energy`, whose `join_policy` is `refuse`; the published TOML made one
   the parent of the other, so a reader who copied it got a lattice where
-  `lca(absorbed_dose, equivalent_dose)` returned `(absorbed_dose, LCA)` — an
+  `lca(absorbed_dose, equivalent_dose)` returned `(absorbed_dose, LCA)`: an
   equivalent dose summable with an absorbed dose and reported as one, which is
   the `Gy`/`Sv` conflation #352 made `==` and `/` refuse. An equivalent dose is
   not a refinement of an absorbed dose but a second quantity of the same
