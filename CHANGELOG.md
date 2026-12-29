@@ -22,6 +22,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   their `holding` parent while a balance plus an income refuses. Units declare
   no `default_kind`. Every block runs as written.
 
+- **Two `[[kinds]]` examples stop making `equivalent_dose` a child of
+  `absorbed_dose`** (#452, `docs/architecture/kind-of-quantity.md`,
+  `docs/guides/migrating-to-v2.md`). The shipped catalog makes both children of
+  `specific_energy`, whose `join_policy` is `refuse`; the published TOML made one
+  the parent of the other, so a reader who copied it got a lattice where
+  `lca(absorbed_dose, equivalent_dose)` returned `(absorbed_dose, LCA)`: an
+  equivalent dose summable with an absorbed dose and reported as one, which is
+  the `Gy`/`Sv` conflation #352 made `==` and `/` refuse. An equivalent dose is
+  not a refinement of an absorbed dose but a second quantity of the same
+  dimension, which is why `radiation_weighting` is a formula and not a cast.
+  Both examples now carry the refusing `specific_energy` parent, and both load
+  from the page as printed.
+
 
 ## [2.4.7] - 2026-12-28
 
