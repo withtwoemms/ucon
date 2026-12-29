@@ -11,8 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The currency guide declares roles, not denominations** (#450,
   `docs/guides/conversion-contexts.md`). The published section taught a kind per
-  denomination — `usd` and `eur` under a `money` root, with
-  `default_kind="usd"` on the unit — and presented the re-label on arrival as
+  denomination (`usd` and `eur` under a `money` root, with
+  `default_kind="usd"` on the unit) and presented the re-label on arrival as
   the feature. That is the degenerate case: the kind of a dollar amount is a
   role, and filling the slot with the denomination leaves nowhere to say what
   the money is. The section now declares `holding` and `income` families with

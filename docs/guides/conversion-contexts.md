@@ -216,7 +216,7 @@ base means no cycles, so there is nothing to reconcile.
 
 ### Kinds: the money keeps its meaning
 
-The unit says which denomination. It does not say what the money *is* — and a
+The unit says which denomination. It does not say what the money *is*, and a
 reserve balance, a loan principal and adjusted gross income are all dollar
 amounts of which almost nothing true of one is true of another. That is the
 **kind**, and it is the part worth protecting.
@@ -277,7 +277,7 @@ with use(ledger, kinds=roles):
     # parent 'money' has join_policy=refuse
 ```
 
-Two balances total, and the sum is reported as a `holding` — the honest
+Two balances total, and the sum is reported as a `holding`, the honest
 generalization rather than either child. A balance plus an income has no name,
 so ucon refuses instead of inventing one. Neither outcome was decided by the
 unit; both came from the tree you wrote.
