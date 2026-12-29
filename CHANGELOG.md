@@ -38,6 +38,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in the API summary table. Native currency units remain tracked by #292;
   the example uses ordinary user-defined units.
 
+- **A worked money ontology across the strata** (#442,
+  `docs/internal/examples/money-kind-ontology.md`). The KOQ machinery exists so
+  a user can author an ontology whose semantics the type system then enforces,
+  and the tracked examples had no instance of one being authored. Money is the
+  sharpest case, because three distinctions all get called "a dollar amount" and
+  only one of them is a kind: the denomination belongs to the dimension stratum
+  (a count label, ADR 014), the form — currency, commodity, deposit — to the
+  aspect stratum (ADR 008), and the role — income, holding, liability — to the
+  kind lattice. The example authors the role tree with its join policies, the
+  form family beside it, and shows addition, claims, a dated FX conversion and
+  formula-derived rates each deferring to those trees: a `reserve_balance`
+  arrives in euros still kinded `reserve_balance`, because the rate table knows
+  the price of a dollar and nothing about what the money is. Licensing supplies
+  provenance; the lattice supplies semantics. It also measures why form cannot
+  live in the kind tree — folding it in either makes adjusted gross income
+  unrepresentable or destroys its identity on aggregation — and records that
+  composed kinds are declared rather than derived until ADR 013 §4 lands at
+  v3.2.0. Asserts shipped behavior only; no change to `ucon/`.
+
 
 ## [2.4.6] - 2026-12-27
 
