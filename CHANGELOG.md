@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Scale prefixes survive in unity-only product rendering** (#449).
+  `UnitProduct.shorthand` returned `"1"` whenever `factors` was empty,
+  even when `canonical_scale` retained a prefix such as centi or milli.
+  It now renders the retained scale, including exact unnamed powers,
+  while `Scale.one` keeps its unprefixed output.
+
 
 ## [2.4.7] - 2026-12-28
 
