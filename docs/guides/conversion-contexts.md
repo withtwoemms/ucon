@@ -214,50 +214,73 @@ cycles that do not close — triangular arbitrage is a real property of real
 rate tables, and a graph that encodes it would have to answer for it. One
 base means no cycles, so there is nothing to reconcile.
 
-### Kinds: arrival re-labels the money
+### Kinds: the money keeps its meaning
 
-A converted dollar must not stay labelled `usd`. Declare a kind per
-denomination under a `refuse` root and let the units name their own:
+The unit says which denomination. It does not say what the money *is* — and a
+reserve balance, a loan principal and adjusted gross income are all dollar
+amounts of which almost nothing true of one is true of another. That is the
+**kind**, and it is the part worth protecting.
+
+So declare the roles, not the denominations. A kind named `usd` would only
+repeat what the unit already says, and would leave nowhere to record the role:
 
 ```python
 from ucon import Kind, KindLattice
-from ucon.kinds import JoinPolicy
+from ucon.kinds import JoinPolicy, JoinRefused
 
-money = Kind(name="money", dimension=Dimension.count,
-             join_policy=JoinPolicy.REFUSE)
-usd = Kind(name="usd", dimension=Dimension.count, parent=money)
-eur = Kind(name="eur", dimension=Dimension.count, parent=money)
-lattice = KindLattice([money, usd, eur])
+money = Kind("money", dimension=Dimension.count, join_policy=JoinPolicy.REFUSE)
 
-USD_k = Unit(name="us_dollar", dimension=Dimension.count, aliases=("USD",),
-             scalable=False, default_kind="usd")
-EUR_k = Unit(name="euro", dimension=Dimension.count, aliases=("EUR",),
-             scalable=False, default_kind="eur")
+holding = Kind("holding", dimension=Dimension.count, parent=money,
+               join_policy=JoinPolicy.LCA)
+reserve = Kind("reserve_balance", dimension=Dimension.count, parent=holding)
+restricted = Kind("restricted_balance", dimension=Dimension.count, parent=holding)
+
+income = Kind("income", dimension=Dimension.count, parent=money,
+              join_policy=JoinPolicy.REFUSE)
+gross = Kind("gross_income", dimension=Dimension.count, parent=income)
+
+roles = KindLattice([money, holding, reserve, restricted, income, gross])
 ```
 
-`default_kind` attaches on construction, and arrival at a unit declaring a
-sibling kind re-kinds the result — but only if a contingent context
-licensed the edge:
+Each `join_policy` is an assertion you are making. `holding` is `LCA` because
+distinct balances genuinely total. `income` is `REFUSE` because gross, adjusted
+and taxable income are three reports of one flow, so adding two of them
+double-counts. `money` is `REFUSE` at the root, so nothing crosses between the
+families.
+
+A dated rate then re-denominates without touching the role:
 
 ```python
-rate = ConversionContext(
-    name="ecb_2026_12_27",
-    edges=(ContextEdge(src=USD_k, dst=EUR_k, map=LinearMap(0.9214)),),
-    contingent=True,
-)
-
-with use(active().system.with_unit(USD_k).with_unit(EUR_k), kinds=lattice):
-    pocket = Number(100, USD_k)
-    print(pocket)                        # <100 USD [usd]>
-
-    with using_context(rate):
-        exchanged = pocket.to(EUR_k)
-        print(exchanged)                 # <92.14 EUR [eur]>
-        print(exchanged + Number(50, EUR_k))  # <142.14 EUR [eur]>
+with use(ledger, kinds=roles):
+    with using_context(ecb_2026_12_27):
+        print(Number(1e6, USD, kind=reserve).to(EUR))
+        # <921400.0 EUR [reserve_balance]>
 ```
 
-Drop `contingent=True` from that context and the same conversion raises
-`KindArrivalRefused` — the edge exists, but nothing licensed relabelling
+A reserve balance is still a reserve balance in euros. The table knows the
+price of a dollar on one day and nothing about what the money is: the context
+supplied the rate and its date, the lattice kept the meaning.
+
+That meaning is load-bearing, not decorative:
+
+```python
+with use(ledger, kinds=roles):
+    reserves = Number(3.0, USD, kind=reserve)
+    print(reserves + Number(2.0, USD, kind=restricted))
+    # <5.0 USD [holding]>
+
+    try:
+        reserves + Number(2.0, USD, kind=gross)
+    except JoinRefused as e:
+        print(e)
+    # Cannot join kinds 'reserve_balance' and 'gross_income':
+    # parent 'money' has join_policy=refuse
+```
+
+Two balances total, and the sum is reported as a `holding` — the honest
+generalization rather than either child. A balance plus an income has no name,
+so ucon refuses instead of inventing one. Neither outcome was decided by the
+unit; both came from the tree you wrote.
 dollars as euros. A rate without a date earns no new label.
 
 [#292]: https://github.com/withtwoemms/ucon/issues/292
