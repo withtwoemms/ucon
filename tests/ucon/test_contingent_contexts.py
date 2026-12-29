@@ -58,6 +58,17 @@ def _money_graph():
     return graph, usd, eur, gbp
 
 
+def _hub_graph():
+    """A graph with a hub currency and two spokes, no rate edges."""
+    usd = Unit(name="USD", dimension=COUNT)
+    eur = Unit(name="EUR", dimension=COUNT)
+    jpy = Unit(name="JPY", dimension=COUNT)
+    graph = active_system().conversion_graph.copy()
+    for unit in (usd, eur, jpy):
+        graph.register_unit(unit)
+    return graph, usd, eur, jpy
+
+
 def _tariff(usd) -> ConversionContext:
     """A dated energy price. Contingent: it could have been otherwise."""
     return ConversionContext(
@@ -77,6 +88,27 @@ def _fx(usd, eur, gbp) -> ConversionContext:
             ContextEdge(src=usd, dst=gbp, map=LinearMap(0.7891)),
         ),
     )
+
+
+def _two_hub_tables(usd, eur, jpy):
+    """Two dated tables quoting different currencies against the same hub.
+
+    Nothing quotes EUR against JPY. The only path between them mixes the
+    two tables, and every hop stays inside ``Dimension(count)`` — so the
+    refusal has to come from same-dimension BFS, not the cross-dimensional
+    search.
+    """
+    ecb = ConversionContext(
+        name="ecb-2026-12-27",
+        contingent=True,
+        edges=(ContextEdge(src=usd, dst=eur, map=LinearMap(0.9214)),),
+    )
+    boj = ConversionContext(
+        name="boj-2026-12-20",
+        contingent=True,
+        edges=(ContextEdge(src=usd, dst=jpy, map=LinearMap(151.42)),),
+    )
+    return ecb, boj
 
 
 class TestDefaultIsDefinitional(unittest.TestCase):
@@ -180,6 +212,85 @@ class TestTwoContingentContextsRefuse(unittest.TestCase):
         with using_conversion_graph(graph):
             with self.assertRaises((ConversionNotFound, Exception)) as caught:
                 Number(1, U.joule).to(eur)
+            self.assertNotIsInstance(
+                caught.exception, ContingentCompositionRefused
+            )
+
+
+class TestTwoContingentContextsRefuseWithinOneDimension(unittest.TestCase):
+    """The same rule, where both endpoints share a dimension (#440).
+
+    Every refusal above crosses dimensions (joule -> EUR), which routes
+    through ``_bfs_convert_cross_dimensional``. Two currencies are both
+    ``Dimension(count)``, so they route through ``_bfs_convert`` instead —
+    which declined the edge but reported the exhaustion as a plain
+    ``ConversionNotFound``. ``convert`` treats a miss as grounds to retry in
+    product space, where no contingent filtering applies, so the refused
+    path was composed anyway and reported as unlicensed.
+    """
+
+    def test_chaining_two_dated_tables_is_refused(self):
+        graph, usd, eur, jpy = _hub_graph()
+        ecb, boj = _two_hub_tables(usd, eur, jpy)
+        with using_conversion_graph(graph), using_context(ecb, boj):
+            with self.assertRaises(ContingentCompositionRefused):
+                Number(100, eur).to(jpy)
+
+    def test_the_refusal_names_both_tables(self):
+        graph, usd, eur, jpy = _hub_graph()
+        ecb, boj = _two_hub_tables(usd, eur, jpy)
+        with using_conversion_graph(graph), using_context(ecb, boj):
+            with self.assertRaises(ContingentCompositionRefused) as caught:
+                Number(100, eur).to(jpy)
+
+        self.assertEqual(
+            set(caught.exception.contexts),
+            {"ecb-2026-12-27", "boj-2026-12-20"},
+        )
+
+    def test_the_refusal_is_not_laundered_into_an_unlicensed_path(self):
+        """The regression proper.
+
+        ``convert_with_license`` returned the composed cross-rate with
+        ``license=None`` — "every edge on this path was definitional" — for
+        a path that drew on two dated tables.
+        """
+        graph, usd, eur, jpy = _hub_graph()
+        ecb, boj = _two_hub_tables(usd, eur, jpy)
+        with using_conversion_graph(graph), using_context(ecb, boj) as scoped:
+            with self.assertRaises(ContingentCompositionRefused):
+                scoped.convert_with_license(src=eur, dst=jpy)
+
+    def test_each_spoke_still_resolves_against_the_hub(self):
+        """The refusal is about mixing, not about either table."""
+        graph, usd, eur, jpy = _hub_graph()
+        ecb, boj = _two_hub_tables(usd, eur, jpy)
+        with using_conversion_graph(graph), using_context(ecb, boj):
+            self.assertAlmostEqual(Number(100, usd).to(eur).quantity, 92.14)
+            self.assertAlmostEqual(Number(100, usd).to(jpy).quantity, 15142.0)
+
+    def test_one_table_over_the_same_hub_still_derives_cross_rates(self):
+        """Star topology is unaffected: one table, one date, one license."""
+        graph, usd, eur, jpy = _hub_graph()
+        one_table = ConversionContext(
+            name="ecb-2026-12-27",
+            contingent=True,
+            edges=(
+                ContextEdge(src=usd, dst=eur, map=LinearMap(0.9214)),
+                ContextEdge(src=usd, dst=jpy, map=LinearMap(151.42)),
+            ),
+        )
+        with using_conversion_graph(graph), using_context(one_table):
+            result = Number(100, eur).to(jpy)
+        self.assertAlmostEqual(result.quantity, 100 * 151.42 / 0.9214, places=6)
+
+    def test_a_genuine_miss_in_one_dimension_is_still_a_miss(self):
+        """Nothing declined means ``ConversionNotFound``, so ``convert``
+        keeps its product-space retry for package-bound composite edges."""
+        graph, usd, eur, jpy = _hub_graph()
+        with using_conversion_graph(graph):
+            with self.assertRaises(ConversionNotFound) as caught:
+                graph.convert(src=eur, dst=jpy)
             self.assertNotIsInstance(
                 caught.exception, ContingentCompositionRefused
             )

@@ -7,7 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A contingent-context refusal is no longer laundered into an
+  unlicensed path** (#440, `ucon/conversion.py`). `_admits` declines an
+  edge that would make a path draw on a second dated table, and
+  `_bfs_convert` applied it — but reported the exhausted search as a plain
+  `ConversionNotFound`. `convert()` treats a miss as grounds to retry in
+  product space, where no contingent filtering applies, so the refused
+  path was composed anyway and recorded `license_ = None`: a caller asking
+  `convert_with_license` was told every edge on it was definitional. Two
+  rate tables quoting different currencies against one hub therefore
+  produced a cross-rate neither published, with no date of its own.
+  `_bfs_convert` now raises `ContingentCompositionRefused` on a declined
+  exhaustion, exactly as `_bfs_convert_cross_dimensional` already did; a
+  genuine miss still raises `ConversionNotFound`, so the product-space
+  retry for package-bound composite edges is untouched. Every prior test
+  of the rule crossed dimensions, which is why the same-dimension arm went
+  uncovered; six tests now pin it.
+
 ### Documentation
+
+- **A currency worked example on the conversion-contexts guide**
+  (`docs/guides/conversion-contexts.md`). Exchange rates are the case the
+  `contingent` flag was built for, and the guide documented neither. The
+  new section declares denominations on `Dimension.count` with no edges
+  between them, puts the rates in a dated `contingent=True` context with
+  star topology on one base, and shows `default_kind` re-kinding on
+  arrival only where a dated table licensed the edge. `contingent` is now
+  in the API summary table. Native currency units remain tracked by #292;
+  the example uses ordinary user-defined units.
 
 - **A worked money ontology across the strata** (#442,
   `docs/internal/examples/money-kind-ontology.md`). The KOQ machinery exists so
