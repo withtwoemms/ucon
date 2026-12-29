@@ -2030,6 +2030,10 @@ class Number:
     def __post_init__(self):
         if self.unit is None:
             object.__setattr__(self, 'unit', UnitProduct({}))
+        elif isinstance(self.unit, UnitFactor):
+            # Accept bare UnitFactor units by normalizing to a UnitProduct,
+            # so to_base()/canonical_magnitude work the same as str().
+            object.__setattr__(self, 'unit', UnitProduct({self.unit: 1.0}))
         # Rung one of the linear-ratio retirement (#393). Placed after the
         # unit is settled so the default empty product is not inspected.
         _warn_deprecated_ratio_units(self.unit)
