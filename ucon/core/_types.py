@@ -1563,7 +1563,7 @@ class UnitProduct:
             return cached
 
         if not self.factors:
-            result = "1"
+            result = self._residual_scale_shorthand(self.canonical_scale)
         else:
             num: list[str] = []
             den: list[str] = []
@@ -1582,6 +1582,44 @@ class UnitProduct:
 
         self.__dict__['_shorthand_cache'] = result
         return result
+
+    @staticmethod
+    def _residual_scale_shorthand(value: float) -> str:
+        """Render a scale that survived as a numeric residual (#407).
+
+        A scaled unity factor is absorbed into ``canonical_scale`` during
+        canonicalization. When it was the only factor, no symbolic scale
+        remains to render, even though the magnitude was retained. Recognize
+        the conventional prefixes exactly and recover unnamed powers when a
+        normalized exponent round-trips to the value. Other residuals,
+        including zero, negative and non-finite values, keep the identity
+        rendering.
+        """
+        for scale in Scale:
+            if value == scale.value.evaluated:
+                return scale.shorthand or "1"
+
+        if not math.isfinite(value) or value <= 0:
+            return "1"
+
+        # Logs invert the stored float only up to rounding. Normalize the
+        # exponent, then require that raising the base reproduces the value
+        # exactly; an arbitrary residual is not a scale we can name.
+        candidates: list[tuple[str, str]] = []
+        for base, logarithm in ((10, math.log10), (2, math.log2)):
+            power = round(logarithm(value), 15)
+            if power == int(power):
+                power = int(power)
+            try:
+                if float(base ** power) != value:
+                    continue
+            except (OverflowError, ValueError):
+                continue
+            candidates.append((str(power), str(Exponent(base, power))))
+
+        # A value can be an integer power of both bases (e.g. 1 = 10^0 = 2^0).
+        # Prefer the shorter exponent so 2^100 is not rendered as 10^30.10...
+        return min(candidates, default=("", "1"), key=lambda candidate: len(candidate[0]))[1]
 
     def fold_scale(self) -> float:
         """
