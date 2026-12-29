@@ -519,14 +519,20 @@ can share a file:
 
 ```toml
 [[kinds]]
+name = "specific_energy"
+dimension = "L^2/T^2"
+join_policy = "refuse"
+
+[[kinds]]
 name = "absorbed_dose"
 dimension = "L^2/T^2"
+parent = "specific_energy"
 aliases = ["D"]
 
 [[kinds]]
 name = "equivalent_dose"
 dimension = "L^2/T^2"
-parent = "absorbed_dose"
+parent = "specific_energy"
 aliases = ["H"]
 
 [[formulas]]
