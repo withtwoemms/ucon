@@ -57,6 +57,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   composed kinds are declared rather than derived until ADR 013 §4 lands at
   v3.2.0. Asserts shipped behavior only; no change to `ucon/`.
 
+- **The published MCP pages catch up to ucon-tools** (#446,
+  `docs/external/ucon-tools`). The submodule those pages are rendered from was
+  pinned 17 commits back, at `f213a34`, two ucon-tools minors behind: the
+  published guide documented a server singleton that upstream has since
+  replaced, where `build_server` is now the supported embedding entry point and
+  `create_server` gives each server its own runtime. That is the new
+  `embedding.md` page, which joins the `MCP Server` nav block, since a page
+  absent from the nav is built but unreachable. The tool reference gains 114
+  lines it was missing: `kind` and `aspects` on the `compute` and
+  `validate_result` wire surfaces, the kind-folding rules with their
+  `join_refused` and `disjoint_kinds` errors, aspect-only validation judging
+  each axis independently, and namespaced aspect vocabularies. No change to
+  `ucon/`.
+
 
 ## [2.4.6] - 2026-12-27
 

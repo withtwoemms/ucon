@@ -63,6 +63,7 @@ nav:
       - external/ucon-tools/docs/guides/mcp-server/index.md
       - Custom Units: external/ucon-tools/docs/guides/mcp-server/custom-units.md
       - Registering Formulas: external/ucon-tools/docs/guides/mcp-server/registering-formulas.md
+      - Embedding: external/ucon-tools/docs/guides/mcp-server/embedding.md
     - Domain Walkthroughs:
       - guides/domain-walkthroughs/index.md
       - Nursing Dosage: guides/domain-walkthroughs/nursing-dosage.md
