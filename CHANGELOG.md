@@ -26,6 +26,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of the rule crossed dimensions, which is why the same-dimension arm went
   uncovered; six tests now pin it.
 
+### Documentation
+
+- **A currency worked example on the conversion-contexts guide**
+  (`docs/guides/conversion-contexts.md`). Exchange rates are the case the
+  `contingent` flag was built for, and the guide documented neither. The
+  new section declares denominations on `Dimension.count` with no edges
+  between them, puts the rates in a dated `contingent=True` context with
+  star topology on one base, and shows `default_kind` re-kinding on
+  arrival only where a dated table licensed the edge. `contingent` is now
+  in the API summary table. Native currency units remain tracked by #292;
+  the example uses ordinary user-defined units.
+
 
 ## [2.4.6] - 2026-12-27
 
