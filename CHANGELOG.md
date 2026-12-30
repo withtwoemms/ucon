@@ -9,6 +9,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`ActiveContext` carries an aspect forest** (#457, `ucon/system/__init__.py`,
+  `ucon/_bootstrap.py`, `ucon/__init__.py`). The context bundled a
+  `KindLattice` and no forest, so a caller composing a calculation context
+  could scope one of the two peer strata and had to thread the other by hand.
+  ADR 008 makes `Aspect` a peer of `Kind`; the context did not reflect that
+  peerage, because `ActiveContext` arrived at v2.0 and the aspect stratum at
+  v2.2.0, and the field for the sibling was never added alongside. The forest
+  itself was never missing: `ConversionGraph._aspect_forest` has carried it
+  since v2.4.0 and the cache round-trips it, which is why `Number` arithmetic
+  already consults aspects. What was missing was the scoping surface. Now
+  `active().aspects` returns the active `AspectForest`, `active_aspects()`
+  joins the accessor set beside `active_kinds()`, and `use(system,
+  aspects=forest)` scopes a forest for a with-block, inheriting from the
+  enclosing context when unsupplied and restoring on exit, exactly as
+  `formulas`, `kinds` and `strict` already do. Eager initialization defaults the
+  field from the graph the way it already defaults `kinds`, so after
+  `import ucon` the shipped catalog's thirteen aspects are reachable from the
+  context rather than only through the graph.
+
+  `AspectForest` is exported from the top level alongside `Aspect`, since a
+  caller cannot pass `aspects=` without naming the type.
+
+  **The field is declared after `strict` rather than beside `kinds`.** Grouping
+  it with its peer would shift `strict` and break positional construction of
+  `ActiveContext`, which is not an additive change. The ordering is a
+  compatibility constraint and the docstring carries the peerage instead; a
+  test pins it, so a later tidy-up cannot silently reorder the fields.
+
 - **The TOML ontology loaders and the join-policy symbols ship from the top
   level** (#458, `ucon/__init__.py`). `load_kinds_file`,
   `parse_kinds_payload`, `load_aspects_file`, `parse_aspects_payload`,
