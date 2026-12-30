@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **The TOML ontology loaders and the join-policy symbols ship from the top
+  level** (#458, `ucon/__init__.py`). `load_kinds_file`,
+  `parse_kinds_payload`, `load_aspects_file`, `parse_aspects_payload`,
+  `JoinPolicy` and `JoinRefused` are now exported from `ucon` and listed in
+  `ucon.__all__`. All six were reachable only at `ucon.kinds` and
+  `ucon.parsing`, which CLAUDE.md does not treat as the public surface, and the
+  published currency guide instructed readers to import two of them that way.
+  A caller composing a calculation context from loadable ontologies was
+  therefore reaching past the declared API to do the thing the guides describe.
+
+  Nothing moved and nothing was renamed; the submodule paths keep working and
+  resolve to the same objects, which a test pins. Inside `ucon.parsing` the
+  four loaders stay lazy, since their deferral exists to keep `ucon.kinds` and
+  `ucon.aspects` off the `ucon.units` to `ucon.resolver` bootstrap path, and
+  the top-level re-export happens after both are loaded.
+
+  Two guides now print the supported import. `docs/guides/conversion-contexts.md`
+  folds its second import line into the first, and
+  `docs/architecture/kind-of-quantity.md` takes `JoinPolicy` from `ucon`.
+
+  `tests/ucon/test_public_surface.py` is new, and holds the package to its own
+  declaration: every name in `ucon.__all__` resolves, the list has no
+  duplicates, and each of the six loads a fixture or builds a lattice through
+  the top-level name.
+
 
 ## [2.4.8] - 2026-12-29
 
