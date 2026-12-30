@@ -103,6 +103,7 @@ from ucon.system import (
     UnitSystem,
     active,
     active_formulas,
+    active_aspects,
     active_kinds,
     active_strict,
     active_system,
@@ -111,6 +112,7 @@ from ucon.system import (
 from ucon.formulas import FormulaRegistry
 from ucon.aspects import (
     Aspect,
+    AspectForest,
     AspectError,
     AspectClaimRefused,
     AspectNotApplicable,
@@ -198,6 +200,7 @@ __all__ = [
     'FormulaRegistry',
     'InvalidRename',
     'Aspect',
+    'AspectForest',
     'AspectError',
     'AspectClaimRefused',
     'AspectNotApplicable',
@@ -244,6 +247,7 @@ __all__ = [
     # System
     'active',
     'active_formulas',
+    'active_aspects',
     'active_kinds',
     'active_strict',
     'active_system',

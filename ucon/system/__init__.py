@@ -51,6 +51,7 @@ from typing import (
 )
 
 from ucon._active import _active
+from ucon.aspects import AspectForest
 from ucon.conversion import _graph_context
 from ucon.core import Number, Unit, UnitFactor, UnitProduct
 from ucon.core._parsing_graph import _parsing_graph
@@ -931,13 +932,20 @@ class ActiveContext:
     :class:`UnitSystem` (units, dimensions, graphs) with the
     :class:`~ucon.formulas.FormulaRegistry` (kind-aware arithmetic
     dispatch table), the :class:`~ucon.kinds.KindLattice` (kind taxonomy
-    consulted by ``Number.bound_to`` etc.), and ``strict`` (source-unit
-    resolution mode for :meth:`Number.to` and arithmetic).
+    consulted by ``Number.bound_to`` etc.), the
+    :class:`~ucon.aspects.AspectForest` (aspect taxonomy, the peer of the
+    kind lattice), and ``strict`` (source-unit resolution mode for
+    :meth:`Number.to` and arithmetic).
 
-    Keeping ``formulas`` and ``kinds`` off :class:`UnitSystem` is
-    deliberate: a system does not own its formulas, and an
-    :class:`ActiveContext` lets the caller swap the dispatch table
-    without rebuilding the system.
+    Keeping ``formulas``, ``kinds`` and ``aspects`` off
+    :class:`UnitSystem` is deliberate: a system does not own its
+    formulas, and an :class:`ActiveContext` lets the caller swap the
+    dispatch table without rebuilding the system.
+
+    ``aspects`` is declared last rather than beside ``kinds``, its peer,
+    so that adding it does not shift ``strict`` for callers that
+    construct an :class:`ActiveContext` positionally. The ordering is a
+    compatibility constraint, not a statement about the strata.
 
     Attributes
     ----------
@@ -951,12 +959,17 @@ class ActiveContext:
         Whether source-unit resolution is identity-based (``True``,
         v2.0 default) or falls back to name-based lookup (``False``,
         v1.x ergonomics).
+    aspects : AspectForest
+        Aspect taxonomy. The peer of ``kinds``.
+
+        .. versionadded:: 2.4.9
     """
 
     system: 'UnitSystem'
     formulas: FormulaRegistry
     kinds: KindLattice
     strict: bool = True
+    aspects: AspectForest = field(default_factory=AspectForest)
 
 
 def active() -> ActiveContext:
@@ -1010,6 +1023,16 @@ def active_kinds() -> KindLattice:
     return active().kinds
 
 
+def active_aspects() -> AspectForest:
+    """Return the active :class:`~ucon.aspects.AspectForest`.
+
+    Convenience accessor equivalent to ``active().aspects``.
+
+    .. versionadded:: 2.4.9
+    """
+    return active().aspects
+
+
 def active_strict() -> bool:
     """Return the active source-unit resolution mode.
 
@@ -1025,13 +1048,14 @@ def use(
     formulas: Optional[FormulaRegistry] = None,
     kinds: Optional[KindLattice] = None,
     strict: Optional[bool] = None,
+    aspects: Optional[AspectForest] = None,
 ) -> Iterator[ActiveContext]:
     """Set the active :class:`ActiveContext` for the with-block.
 
     Constructs an :class:`ActiveContext` with the given ``system`` and
-    inherits ``formulas``, ``kinds``, and ``strict`` from the enclosing
-    context when those kwargs are not supplied. On exit the prior
-    context is restored.
+    inherits ``formulas``, ``kinds``, ``strict`` and ``aspects`` from the
+    enclosing context when those kwargs are not supplied. On exit the
+    prior context is restored.
 
     Parameters
     ----------
@@ -1046,6 +1070,11 @@ def use(
     strict : bool, optional
         Override source-unit resolution mode. Inherits from the
         enclosing context when ``None``.
+    aspects : AspectForest, optional
+        Override the aspect forest. Inherits from the enclosing context
+        when ``None``.
+
+        .. versionadded:: 2.4.9
 
     Examples
     --------
@@ -1063,6 +1092,7 @@ def use(
             formulas=formulas if formulas is not None else FormulaRegistry(),
             kinds=kinds if kinds is not None else KindLattice(),
             strict=strict if strict is not None else True,
+            aspects=aspects if aspects is not None else AspectForest(),
         )
     else:
         ctx = ActiveContext(
@@ -1070,6 +1100,7 @@ def use(
             formulas=formulas if formulas is not None else current.formulas,
             kinds=kinds if kinds is not None else current.kinds,
             strict=strict if strict is not None else current.strict,
+            aspects=aspects if aspects is not None else current.aspects,
         )
     token = _active.set(ctx)
     token_parsing = _parsing_graph.set(system.conversion_graph)
