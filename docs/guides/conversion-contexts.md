@@ -225,8 +225,7 @@ So declare the roles, not the denominations. A kind named `usd` would only
 repeat what the unit already says, and would leave nowhere to record the role:
 
 ```python
-from ucon import Kind, KindLattice
-from ucon.kinds import JoinPolicy, JoinRefused
+from ucon import JoinPolicy, JoinRefused, Kind, KindLattice
 
 money = Kind("money", dimension=Dimension.count, join_policy=JoinPolicy.REFUSE)
 

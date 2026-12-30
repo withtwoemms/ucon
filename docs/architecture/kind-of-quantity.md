@@ -329,7 +329,7 @@ partial order: `kinetic_energy ≤ energy`, `gravitational_pe ≤ potential_ener
 refine across dimensions.
 
 ```python
-from ucon.kinds import Kind, KindLattice, JoinPolicy
+from ucon import JoinPolicy, Kind, KindLattice
 from ucon.dimension import LENGTH, MASS, TIME
 
 ENERGY_DIM = (LENGTH ** 2) * MASS / (TIME ** 2)
