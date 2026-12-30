@@ -7,6 +7,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+
+- **The finance walkthrough stops teaching a declined architecture and a defect
+  the library refuses** (#461, `docs/guides/domain-walkthroughs/finance.md`).
+  The page had not been revised since v1.x and two of its sections were not
+  stale but wrong. Its central claim was that modelling a denomination as
+  `Dimension.count` silently conflates money with counts, printed as
+  `dollar(100).to(units.each)` returning `<100 ea>` and
+  `dollar(50) + units.each(3)` returning `<53 USD>`. Neither happens in any
+  setup: with the unit adopted and its system active the first raises
+  `ConversionNotFound` and the second `UnitsNotNormalizable`, and without
+  adoption the first raises `UnitDefinitionMismatch` on graph identity. Two rows
+  of the page's comparison table asserted the same two outcomes. The remedy it
+  proposed, a `currency` basis component with `wage_rate` and `price_per_unit`
+  dimensions over it, is the alternative
+  [ADR 014](docs/internal/decisions/014-counting-is-not-measuring.md) declines,
+  so the page also contradicted the currency guide corrected at v2.4.8 (#450,
+  #451).
+
+  The page now teaches the accepted model: a denomination is a label on a count
+  with no base form and no scaling, roles are kinds with join policies, and a
+  rate is an edge in a dated contingent context. It states where the refusal
+  actually comes from today, which is the absent `base_form` rather than a
+  structural denomination guard, and names the v3.0.0 count signature that makes
+  it structural. It records that the basis component was considered and declined
+  along with the reason, rather than dropping the section silently.
+
+  Three further corrections. The six linear ratio units carry a deprecation
+  admonition naming each one's `Scale` target, since every example in two
+  sections has emitted `PendingDeprecationWarning` since v2.4.3 (#393) and the
+  page said nothing; the warning also carries the rendering caveat that a scale
+  on unity is dropped by `UnitProduct` until #407. The wage chain divides by
+  hours rather than by `units.each`, which returned `<40.86538461538461
+  USD/ea²>` and was only correct because the page read `.quantity` off it and
+  discarded the unit. And `Unit(name=..., shorthand=...)` is gone, since `Unit`
+  has no `shorthand` field, along with the `ucon.core` imports and a block that
+  used `Unit` and `Dimension` without importing them.
+
+  All nine Python blocks on the page run as written and print what they claim.
+
 
 ## [2.4.8] - 2026-12-29
 
