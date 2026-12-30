@@ -1,15 +1,29 @@
 # Finance
 
-This walkthrough demonstrates dimensional analysis for financial calculations---a domain where dimensionless ratios (basis points, percentages, fractions) and rate-time chains demand careful unit tracking.
+This walkthrough covers the three things financial calculations ask of a unit
+system: dimensionless ratios expressed at different scales, rates that carry a
+time dimension, and money, which is none of the above.
 
 Each example shows two approaches:
 
-- **Python API** --- Direct use of ucon in your code
-- **MCP Server** --- Via AI agents like Claude
+- **Python API**, direct use of ucon in your code
+- **MCP Server**, via AI agents like Claude
 
 ## Why Dimensional Analysis Matters
 
-Financial calculations routinely mix ratios expressed in different scales: a 50 basis point rate hike is 0.5%, which is 0.005 as a fraction. These are all the same quantity---just expressed in different units. Meanwhile, rates have time dimensions (per year, per month, per day) that must be tracked through every calculation step. Confusing an annual rate with a monthly rate is a 12x error.
+Financial calculations routinely mix ratios expressed in different scales: a 50
+basis point rate hike is 0.5%, which is 0.005 as a fraction. These are all the
+same quantity at different scales. Meanwhile, rates have time dimensions (per
+year, per month, per day) that must be tracked through every calculation step.
+Confusing an annual rate with a monthly rate is a 12x error.
+
+Money is the harder case, and it is not solved by dimensions at all. A dollar
+amount and a euro amount have the same dimension and no timeless factor relates
+them. What a dollar is worth in euros is a fact about a day, not about
+arithmetic, and two dollar amounts can be structurally identical and still
+refuse to add because one is a balance and the other is income. The denomination
+goes in the unit, the role goes in the kind, and the rate goes in a dated
+context. That is the subject of the second half of this page.
 
 ---
 
@@ -17,7 +31,25 @@ Financial calculations routinely mix ratios expressed in different scales: a 50 
 
 **Problem:** Convert 50 basis points to percent and to a fractional value.
 
-ucon models basis points, percent, permille, ppm, and fractions as units of the `RATIO` pseudo-dimension. They are mutually convertible but isolated from other dimensionless quantities like angles.
+ucon models basis points, percent, permille, ppm, and fractions as units of the
+`RATIO` pseudo-dimension. They are mutually convertible but isolated from other
+dimensionless quantities like angles.
+
+!!! warning "These units are on the deprecation ladder"
+    Since v2.4.3 the six linear ratio units emit `PendingDeprecationWarning` at
+    construction and are removed in 3.0.0. A ratio is a scale on unity, not a
+    unit of its own, and each has an exact `Scale` target:
+
+    | Unit | Target |
+    |------|--------|
+    | `fraction` | `Scale.one` |
+    | `percent` | `Scale.centi` |
+    | `permille` | `Scale.milli` |
+    | `basis_point` | `Scale.of(10, -4)` |
+    | `ppm` | `Scale.micro` |
+    | `ppb` | `Scale.nano` |
+
+    The examples below still work and still warn.
 
 ### Python API
 
@@ -46,18 +78,39 @@ convert(value=50, from_unit="bp", to_unit="fraction")
 # -> {"quantity": 0.005, "unit": "fraction", "dimension": "ratio"}
 ```
 
+### The migration target
+
+A scale on unity says the same thing without a unit that has to be remembered:
+
+```python
+from ucon import Number, Scale, UnitFactor, units
+
+bp = Number(50.0, UnitFactor(units.one, Scale.of(10, -4)))
+print(bp)       # <50.0 10^-4>
+
+pct = Number(50.0, UnitFactor(units.one, Scale.centi))
+print(pct)      # <50.0 c>
+```
+
+!!! note "One rendering gap, closing in v2.5.0"
+    A scale on unity renders correctly on a `UnitFactor` and is dropped one
+    layer up by `UnitProduct`, which is what arithmetic produces. A product
+    carrying `Scale.of(10, -4)` on unity prints `<50.0>` while `to_base()`
+    correctly returns `0.005`. Named prefixes are affected identically. This is
+    [#407](https://github.com/withtwoemms/ucon/issues/407) and lands in v2.5.0.
+
 ### Pseudo-Dimension Safety
 
 Basis points are *ratios*, not *angles*. ucon prevents the conversion:
 
 ```python
-from ucon import units
+from ucon import DimensionMismatch, units
 
 rate = units.basis_point(50)
 try:
-    rate.to(units.radian)  # ratio -> angle is a dimension error
-except Exception:
-    print("Cannot convert ratio to angle --- different pseudo-dimensions")
+    rate.to(units.radian)
+except DimensionMismatch as e:
+    print(e)  # Dimension(ratio) != Dimension(angle)
 ```
 
 ```python
@@ -70,50 +123,65 @@ convert(value=50, from_unit="bp", to_unit="rad")
 ```
 
 !!! note "Pseudo-Dimensions"
-    Both `RATIO` and `ANGLE` are dimensionless in the SI sense (both have a zero exponent vector). ucon's pseudo-dimension mechanism gives them distinct identities so that basis points cannot accidentally become radians.
+    Both `RATIO` and `ANGLE` are dimensionless in the SI sense (both have a zero
+    exponent vector). ucon's pseudo-dimension mechanism gives them distinct
+    identities so that basis points cannot accidentally become radians. The
+    mechanism itself is scheduled for retirement at 3.0.0, where angle becomes a
+    kind on unity and the ratio units become scales; the isolation survives the
+    change, enforced by kinds rather than by a dimension tag.
 
 ---
 
-## Salary Chain
+## Wage Rate Chain
 
-**Problem:** An employee earns $85,000 per year. What is the hourly rate, assuming 52 weeks/year and 40 hours/week?
+**Problem:** An employee earns $85,000 per year. What is the hourly rate,
+assuming 52 weeks/year and 40 hours/week?
+
+A denomination is a unit of dimension `count` that takes no SI prefixes. It is
+registered into a system and has no conversions to anything else, which is why
+the chain below has to divide by a time, not by a count of weeks.
 
 ### Python API
 
 ```python
-from ucon import units, Scale
+from ucon import Dimension, Number, Unit, units
+from ucon.system import active, use
 
-# Define a currency unit (not in standard library)
-from ucon.core import Unit, Dimension
+USD = Unit(name="us_dollar", dimension=Dimension.count,
+           aliases=("USD",), scalable=False)
+ledger = active().system.with_unit(USD)
 
-dollar = Unit(name="dollar", dimension=Dimension.count, aliases=("USD", "$"))
-
-# Annual salary as a rate
-annual = (dollar / units.day)(85_000 / 365.25)
-
-# Build the chain manually: $/yr x yr/wk x wk/hr
-yearly_salary = dollar(85_000)
-weeks_per_year = units.each(52)
-hours_per_week = units.each(40)
-
-hourly = yearly_salary / weeks_per_year / hours_per_week
-print(f"${hourly.quantity:.2f}/hr")  # $40.87/hr
+with use(ledger):
+    annual = Number(85_000, USD)
+    hourly = annual / Number(52 * 40, units.hour)
+    print(hourly)  # <40.86538461538461 USD/h>
 ```
+
+The dimension travels with the value: `count / time`, reported as `USD/h`.
+
+!!! warning "Do not divide by `each`"
+    Dividing by `units.each(52)` and `units.each(40)` returns
+    `<40.86538461538461 USD/ea²>`. The number is right and the unit is
+    nonsense, so the only way to use it is to read `.quantity` and discard what
+    ucon just told you. Weeks and hours are times. `each` is a count of
+    discrete items, and
+    [ADR 014](https://github.com/withtwoemms/ucon/blob/main/docs/internal/decisions/014-counting-is-not-measuring.md)
+    makes it a count label at 3.0.0.
 
 ### MCP Server
 
 ```python
-define_unit(name="dollar", dimension="count", aliases=["USD", "$"])
+define_unit(name="us_dollar", dimension="count", aliases=["USD"])
 
 compute(
     initial_value=85_000,
-    initial_unit="dollar",
+    initial_unit="us_dollar",
     factors=[
         {"value": 1, "numerator": "yr", "denominator": "52 wk"},
         {"value": 1, "numerator": "wk", "denominator": "40 hr"},
     ],
     custom_units=[
-        {"name": "dollar", "dimension": "count", "aliases": ["USD", "$"]},
+        {"name": "us_dollar", "dimension": "count", "aliases": ["USD"]},
     ]
 )
 ```
@@ -122,15 +190,16 @@ compute(
 
 | Step | Factor | Dimension | Result |
 |------|--------|-----------|--------|
-| 0 | 85,000 dollar | count | 85,000 dollar |
-| 1 | x (1 yr / 52 wk) | count/time | 1,634.6 dollar/wk |
-| 2 | x (1 wk / 40 hr) | count/time | **40.87 dollar/hr** |
+| 0 | 85,000 USD | count | 85,000 USD |
+| 1 | x (1 yr / 52 wk) | count/time | 1,634.6 USD/wk |
+| 2 | x (1 wk / 40 hr) | count/time | **40.87 USD/hr** |
 
 ---
 
 ## Interest Rate Conversion
 
-**Problem:** Convert a 5.25% annual percentage rate (APR) to a monthly rate and a daily rate.
+**Problem:** Convert a 5.25% annual percentage rate (APR) to a monthly rate and
+a daily rate.
 
 ### Python API
 
@@ -169,7 +238,10 @@ compute(
 ```
 
 !!! note "Nominal vs Effective Rates"
-    Dividing an annual rate by 12 gives the *nominal* monthly rate. The *effective* monthly rate accounts for compounding: `(1 + r)^(1/12) - 1`. The compounding calculation is nonlinear and requires application-level logic beyond unit conversion.
+    Dividing an annual rate by 12 gives the *nominal* monthly rate. The
+    *effective* monthly rate accounts for compounding: `(1 + r)^(1/12) - 1`. The
+    compounding calculation is nonlinear and requires application-level logic
+    beyond unit conversion.
 
 ---
 
@@ -178,14 +250,14 @@ compute(
 ### Rate Dimensions Are Not Interchangeable
 
 ```python
-from ucon import units
+from ucon import DimensionMismatch, units
 
 # A percentage is a ratio, not a time
 rate = units.percent(5.25)
 try:
     rate.to(units.second)
-except Exception:
-    print("Cannot convert ratio to time --- different dimensions")
+except DimensionMismatch as e:
+    print(e)  # Dimension(ratio) != Dimension(time)
 ```
 
 ### MCP Server
@@ -200,140 +272,178 @@ convert(value=5.25, from_unit="%", to_unit="s")
 
 ---
 
-## Advanced: Currency as a Basis Extension
+## Money Is Not a Count of Items
 
-The salary chain above models `dollar` as `Dimension.count`. That works for
-simple chains, but it's semantically wrong --- dollars are not counts of
-discrete items. The defect surfaces when you try it:
+The wage chain above models `USD` as `Dimension.count`, which is the accepted
+model rather than a shortcut. A denomination is a label on a count, not a
+measurement: there is no SI quantity of which the dollar is a unit, and nothing
+is being measured when an amount is denominated.
 
-```python
-from ucon import units
-
-dollar = Unit(name="dollar", dimension=Dimension.count, aliases=("USD",))
-
-# This succeeds --- but it shouldn't:
-dollar(100).to(units.each)   # <100 ea>  (dollars became "items")
-dollar(50) + units.each(3)   # <53 USD>  (added money to a count)
-```
-
-The root cause is the same degeneracy pattern the
-[Domain-Specific Bases](../domain-bases/index.md) guides address: two
-physically distinct quantities (`currency` and `count`) share the same SI
-dimension (dimensionless / pseudo-count). The fix is to extend the basis
-with a `currency` component.
-
-### Extended Basis
+What keeps a dollar from behaving like a tally of items is that denominations
+carry no base form and are not scalable, so nothing normalizes them against the
+count units or against each other:
 
 ```python
-from ucon.basis import Basis, BasisComponent, Vector
-from ucon.core import Dimension, Unit
-from fractions import Fraction
+from ucon import (
+    ConversionNotFound,
+    Dimension,
+    Number,
+    Unit,
+    UnitsNotNormalizable,
+    units,
+)
+from ucon.system import active, use
 
-FINANCIAL = Basis("Financial", [
-    BasisComponent("time", "T"),
-    BasisComponent("count", "N"),
-    BasisComponent("currency", "C"),   # the hidden qualifier
-])
+USD = Unit(name="us_dollar", dimension=Dimension.count,
+           aliases=("USD",), scalable=False)
+EUR = Unit(name="euro", dimension=Dimension.count,
+           aliases=("EUR",), scalable=False)
+ledger = active().system.with_unit(USD).with_unit(EUR)
+
+with use(ledger):
+    try:
+        Number(100, USD).to(units.each)
+    except ConversionNotFound as e:
+        print(e)  # No edges for dimension Dimension(count)
+
+    try:
+        Number(50, USD) + Number(3, units.each)
+    except UnitsNotNormalizable as e:
+        print(e)  # ... 'us_dollar' and 'each' have no base_form
+
+    try:
+        Number(100, USD) + Number(50, EUR)
+    except UnitsNotNormalizable as e:
+        print(e)  # ... 'us_dollar' and 'euro' have no base_form
+
+    print(Number(100, USD) + Number(50, USD))  # <150 USD>
 ```
 
-### Dimensional Vectors
+Two dollar amounts add. A dollar amount and a count do not, a dollar amount and
+a euro amount do not, and no conversion exists in either direction.
 
-| Quantity | Vector | Example Unit |
-|----------|--------|--------------|
-| Time | T¹N⁰C⁰ | hour, year |
-| Count | T⁰N¹C⁰ | each, shares |
-| Currency | T⁰N⁰C¹ | USD, EUR |
-| Wage rate | T⁻¹N⁰C¹ | $/hr |
-| Price per unit | T⁰N⁻¹C¹ | $/share |
-| Count rate | T⁻¹N¹C⁰ | shares/day |
+!!! note "Where the refusal comes from today"
+    The absence of a `base_form` is doing the work, not a structural guard on
+    denominations. Supply one and `USD/yr + EUR/yr` admits, which is the
+    measured finding recorded on the v2.6.0 roadmap row. The count signature
+    that makes the refusal structural lands at 3.0.0 with
+    [ADR 014](https://github.com/withtwoemms/ucon/blob/main/docs/internal/decisions/014-counting-is-not-measuring.md).
 
-### Implementation
+### A currency basis component was considered and declined
+
+An earlier version of this page proposed extending the basis with a `currency`
+component, giving dollars their own exponent alongside time and count. ADR 014
+declines it. A basis component buys structural separation and then has to answer
+for conversion, and the only thing that converts one denomination into another
+is a rate that changed this morning. A non-constant factor was never
+dimensional. FX stays a context edge, and the denomination stays a label on a
+count.
+
+### What the unit cannot say
+
+The unit records which denomination. It does not record what the money *is*, and
+a reserve balance, a loan principal and adjusted gross income are all dollar
+amounts of which almost nothing true of one is true of another. That is the
+**kind**, and roles are what the lattice should declare. A kind named `usd`
+would only repeat the unit and leave nowhere to put the role.
 
 ```python
-# Dimensions
-currency_dim = Dimension(
-    vector=Vector(FINANCIAL, (0, 0, 1)),
-    name="currency"
-)  # C¹
+from ucon import JoinPolicy, JoinRefused, Kind, KindLattice
 
-count_dim = Dimension(
-    vector=Vector(FINANCIAL, (0, 1, 0)),
-    name="count"
-)  # N¹
+money = Kind("money", dimension=Dimension.count,
+             join_policy=JoinPolicy.REFUSE)
 
-wage_rate_dim = Dimension(
-    vector=Vector(FINANCIAL, (-1, 0, 1)),
-    name="wage_rate"
-)  # C¹T⁻¹
+holding = Kind("holding", dimension=Dimension.count, parent=money,
+               join_policy=JoinPolicy.LCA)
+reserve = Kind("reserve_balance", dimension=Dimension.count, parent=holding)
+restricted = Kind("restricted_balance", dimension=Dimension.count,
+                  parent=holding)
 
-price_per_unit_dim = Dimension(
-    vector=Vector(FINANCIAL, (0, -1, 1)),
-    name="price_per_unit"
-)  # C¹N⁻¹
+income = Kind("income", dimension=Dimension.count, parent=money,
+              join_policy=JoinPolicy.REFUSE)
+gross = Kind("gross_income", dimension=Dimension.count, parent=income)
 
-# Units
-dollar = Unit(name="dollar", shorthand="USD", dimension=currency_dim)
-share  = Unit(name="share",  shorthand="sh",  dimension=count_dim)
+roles = KindLattice([money, holding, reserve, restricted, income, gross])
+
+with use(ledger, kinds=roles):
+    reserves = Number(3.0, USD, kind=reserve)
+    print(reserves + Number(2.0, USD, kind=restricted))
+    # <5.0 USD [holding]>
+
+    try:
+        reserves + Number(2.0, USD, kind=gross)
+    except JoinRefused as e:
+        print(e)
+    # Cannot join kinds 'reserve_balance' and 'gross_income':
+    # parent 'money' has join_policy=refuse
 ```
 
-### Safety
+Two balances total and the sum reports as a `holding`, the honest
+generalization rather than either child. A balance plus an income has no name,
+so ucon refuses rather than inventing one. Neither outcome came from the unit.
 
-Currency and count are now structurally distinct:
+### The rate is a dated table
+
+Rates belong in a contingent context named for its table and its date, and a
+re-denomination leaves the role alone:
 
 ```python
-dollar(100) + share(5)
-# raises: incompatible dimensions (C¹ vs N¹)
+from ucon import using_context
+from ucon.contexts import ConversionContext, ContextEdge
+from ucon.maps import LinearMap
 
-dollar(100).to(units.each)
-# raises: no conversion path (currency ≠ count)
+# Illustrative figures, not a real quotation.
+ecb_2026_12_27 = ConversionContext(
+    name="ecb_2026_12_27",
+    edges=(ContextEdge(src=USD, dst=EUR, map=LinearMap(0.9214)),),
+    description="ECB reference rates, 2026-12-27.",
+    contingent=True,
+)
+
+with use(ledger, kinds=roles):
+    with using_context(ecb_2026_12_27):
+        print(Number(100, USD).to(EUR))
+        # <92.14 EUR>
+        print(Number(1e6, USD, kind=reserve).to(EUR))
+        # <921400.0 EUR [reserve_balance]>
 ```
 
-### Wage Rate Chain
+A reserve balance is still a reserve balance in euros. The table knows the price
+of a dollar on one day and nothing about what the money is: the context supplied
+the rate and its date, the lattice kept the meaning. Outside the block the rate
+is gone and the two denominations are mutually unconvertible again, which is the
+honest default.
 
-The salary chain now carries proper dimensions through every step:
+The [conversion contexts guide](../conversion-contexts.md) covers the star
+topology, why quoting every pair directly would encode triangular arbitrage, and
+the rules for composing a path through a dated table.
 
-```python
-from ucon import units as u
+### What refuses, and what it is called
 
-annual_salary = dollar(85_000)          # C¹
-hours_per_year = u.hour(52 * 40)        # T¹
-
-hourly_rate = annual_salary / hours_per_year
-# dimension: C¹ / T¹ = C¹T⁻¹ (wage_rate)
-print(f"${hourly_rate.quantity:.2f}/hr")  # $40.87/hr
-```
-
-Mixing in a count-rate by accident is caught:
-
-```python
-# Shares traded per day
-trade_rate = share(1000) / u.day(1)     # N¹T⁻¹ (count_rate)
-
-hourly_rate + trade_rate
-# raises: incompatible dimensions (C¹T⁻¹ vs N¹T⁻¹)
-```
-
-### When This Matters
-
-| Scenario | Without Basis Extension | With Basis Extension |
-|----------|------------------------|----------------------|
-| `dollar(100) + each(5)` | Silently succeeds (53) | Dimension error |
-| `dollar(100).to(each)` | Converts to 100 ea | No conversion path |
-| `$/hr + shares/day` | Same dimension (count/time) | Distinct (C¹T⁻¹ vs N¹T⁻¹) |
-| Portfolio: `price * shares` | count² | C¹N¹ (market value × position size) |
-
-For quick calculations where currency is the only non-SI quantity, the
-`Dimension.count` hack is adequate. For systems that mix currencies, share
-counts, and time-denominated rates in the same pipeline, the basis extension
-prevents a class of errors that dimensional analysis alone cannot catch.
+| Expression | Outcome | Exception |
+|------------|---------|-----------|
+| `Number(100, USD).to(units.each)` | no path | `ConversionNotFound` |
+| `Number(50, USD) + Number(3, units.each)` | no base form | `UnitsNotNormalizable` |
+| `Number(100, USD) + Number(50, EUR)` | no base form | `UnitsNotNormalizable` |
+| `reserve + restricted` | lifts to the parent | admits, `<5.0 USD [holding]>` |
+| `reserve + gross_income` | `money` refuses the join | `JoinRefused` |
+| `Number(100, USD).to(EUR)`, no context | no rate in force | `ConversionNotFound` |
+| `Number(100, USD).to(EUR)`, in context | dated rate applies | admits, `<92.14 EUR>` |
 
 ---
 
 ## Key Takeaways
 
-1. **Basis points, percent, and fractions are the same dimension** --- ucon converts between them automatically
-2. **Pseudo-dimensions isolate ratios from angles** --- 50 bp cannot become 50 rad
-3. **Salary chains track units through each step** --- $/yr x yr/wk x wk/hr = $/hr
-4. **Currency is not count** --- for pipelines mixing money, shares, and rates, a basis extension with a `currency` component prevents silent conflation
-5. **Custom units extend the graph** --- currencies, day count conventions, and other financial units load via `define_unit`
-6. **Both interfaces validate dimensions** --- ratio != time, ratio != angle
+1. **Basis points, percent, and fractions are one quantity at different
+   scales**, which is why they convert freely and why they are becoming `Scale`
+   members rather than units
+2. **Pseudo-dimensions isolate ratios from angles today**, and kinds on unity
+   take over that job at 3.0.0
+3. **Rate chains divide by a time, not by a count**, or the unit that comes back
+   is one you have to throw away
+4. **A denomination is a label on a count**, with no base form and no scaling,
+   so dollars neither convert to items nor add to euros
+5. **The role is the kind**, and a lattice of roles is what decides whether two
+   dollar amounts may be added at all
+6. **A rate is a dated fact**, so it lives in a contingent context rather than
+   in the dimension system
