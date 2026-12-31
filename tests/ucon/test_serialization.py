@@ -102,6 +102,57 @@ from ucon.basis.transforms import (
 
 
 # ---------------------------------------------------------------------------
+# Format reference
+# ---------------------------------------------------------------------------
+
+class TestFormatReference:
+    root = Path(__file__).resolve().parents[2]
+    reference_path = root / "docs/reference/serialization-format.md"
+
+    def test_catalog_keys_have_reference_rows(self):
+        """A field belongs in the table for its own section, not just an example."""
+        reference = self.reference_path.read_text(encoding="utf-8")
+        with (self.root / "ucon/comprehensive.ucon.toml").open("rb") as f:
+            catalog = tomllib.load(f)
+
+        fields = {}
+        for name, section in catalog.items():
+            if name == "package":
+                fields["[package]"] = set(section)
+            elif isinstance(section, list):
+                fields[f"[[{name}]]"] = set().union(*section)
+            else:
+                fields[f"[{name}.*]"] = set().union(*section.values())
+
+        # The built-in catalog has no dated contexts or division formulas.
+        fields.setdefault("[contexts.*]", set()).update({"description", "edges", "contingent"})
+        fields.setdefault("[[formulas]]", set()).update({"operation", "generalizes"})
+        fields["[[units]]"].update({"prefactor", "factors"})
+
+        missing = {}
+        for heading, keys in fields.items():
+            body = reference.partition(f"## `{heading}`\n")[2].split("\n## ", 1)[0]
+            documented = {
+                line.split("`")[1] for line in body.splitlines() if line.startswith("| `")
+            }
+            if keys - documented:
+                missing[heading] = sorted(keys - documented)
+        assert not missing
+
+    def test_minimal_example_loads(self, tmp_path):
+        reference = self.reference_path.read_text(encoding="utf-8")
+        section = reference.split("## Minimal Example", 1)[1]
+        example = section.split("```toml\n", 1)[1].split("```", 1)[0]
+        assert tomllib.loads(example)["package"]["format_version"] == FORMAT_VERSION
+        path = tmp_path / "minimal.ucon.toml"
+        path.write_text(example, encoding="utf-8")
+        graph = ConversionGraph.from_toml(path)
+        foot = graph.resolve_unit("ft")[0]
+        assert foot.base_form.prefactor == 0.3048
+        assert [(u.name, exp) for u, exp in foot.base_form.factors] == [("meter", 1.0)]
+
+
+# ---------------------------------------------------------------------------
 # Map serialization
 # ---------------------------------------------------------------------------
 

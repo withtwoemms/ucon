@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Updated the format 1.5 TOML reference to cover unit base forms, prefix
+  handling, default kinds, formulas and contingent contexts. The reference
+  tests now check the bundled catalog's keys and load the minimal example (#357).
+
 ### Deprecated
 
 - **Rung one for the three cohorts v2.4.3 held out** (#405). The logarithmic

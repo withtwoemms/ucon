@@ -2,7 +2,7 @@
 
 TOML schema for persisting a `ConversionGraph` to disk.
 
-Format version: **1.3**
+Format version: **1.5**
 
 ---
 
@@ -25,11 +25,12 @@ restored = ConversionGraph.from_toml("my-graph.ucon.toml")
 assert graph == restored
 ```
 
-Sections appear in this order:
+The reader resolves references in passes, so declarations need not follow
+the order of this table.
 
 | Section | TOML type | Required | Purpose |
 |---------|-----------|----------|---------|
-| `[package]` | table | yes | Name and format version |
+| `[package]` | table | no | The exporter includes the name and format version. Older files can omit this table. |
 | `[bases.*]` | table per basis | yes | Dimensional bases (SI, CGS, ...) |
 | `[dimensions.*]` | table per dimension | yes | Dimension vectors |
 | `[transforms.*]` | table per transform | if cross-basis edges exist | Basis-to-basis matrix mappings |
@@ -38,6 +39,8 @@ Sections appear in this order:
 | `[[product_edges]]` | array of tables | no | Composite-unit conversion edges |
 | `[[cross_basis_edges]]` | array of tables | no | Cross-basis conversion edges |
 | `[[kinds]]` | array of tables | no | Kind-of-quantity definitions |
+| `[[aspects]]` | array of tables | no | Qualifiers for kinds of quantity |
+| `[[formulas]]` | array of tables | no | Relationships between kinds |
 | `[[constants]]` | array of tables | no | Physical constants |
 | `[contexts.*]` | table per context | no | Cross-dimensional conversion contexts |
 
@@ -50,15 +53,15 @@ File metadata.
 ```toml
 [package]
 name = "my-graph"
-format_version = "1.3"
+format_version = "1.5"
 loaded_packages = ["si", "cgs"]   # optional
 namespace = "my-graph"            # optional
 ```
 
 | Key | Type | Required | Description |
 |-----|------|----------|-------------|
-| `name` | string | yes | Package name (defaults to filename stem on export) |
-| `format_version` | string | yes | Schema version; current is `"1.2"` |
+| `name` | string | no | Package name, derived from the filename on export |
+| `format_version` | string | no | The writer emits `"1.5"`. A different major version raises `GraphLoadError`, a newer minor version warns, and an absent version is accepted. |
 | `loaded_packages` | array of strings | no | Names of packages baked into this graph |
 | `namespace` | string | no | Qualifies every unprefixed kind and aspect name (and kind-reference) in the file as `namespace:name` at load (v2.2.0). `@name` escapes to root; explicit `pkg:name` spellings pass through. The key is consumed by the rewrite, so the transformation is idempotent |
 
@@ -89,7 +92,11 @@ components = [
 ]
 ```
 
-Each component has:
+| Key | Type | Required | Description |
+|-----|------|----------|-------------|
+| `components` | array | yes | Ordered component names or tables. A string is shorthand for a table containing just `name`. |
+
+Component tables accept the following keys.
 
 | Key | Type | Required | Description |
 |-----|------|----------|-------------|
@@ -120,7 +127,8 @@ tag = "angle"
 | Key | Type | Required | Description |
 |-----|------|----------|-------------|
 | `basis` | string | yes | Name of the basis (must exist in `[bases.*]`) |
-| `vector` | array of int | yes | Exponents over basis components, in order |
+| `vector` | array | yes | Exponents in basis order. Use integers or fraction strings such as `"1/2"`. |
+| `symbol` | string | no | Display symbol for the dimension |
 | `tag` | string | no | Disambiguation tag for dimensionless quantities (e.g. `"angle"`, `"ratio"`, `"solid_angle"`) |
 
 ---
@@ -217,7 +225,7 @@ Each binding entry:
 | `source_component` | string | yes | Source basis component name |
 | `constant_symbol` | string | yes | Physical constant symbol (e.g. `"c"`, `"ℏ"`, `"k_B"`) |
 | `exponent` | string or int | no | Power of the constant; defaults to `1` |
-| `target_expression` | array of int | yes | Vector in target basis |
+| `target_expression` | array | yes | Vector in the target basis, with integer or fraction-string components |
 
 ---
 
@@ -235,6 +243,11 @@ aliases = ["m", "meters", "metre"]
 name = "foot"
 dimension = "length"
 aliases = ["ft", "feet"]
+scalable = false
+
+[units.base_form]
+prefactor = 0.3048
+factors = [["meter", 1.0]]
 ```
 
 | Key | Type | Required | Description |
@@ -242,6 +255,29 @@ aliases = ["ft", "feet"]
 | `name` | string | yes | Canonical unit name |
 | `dimension` | string | yes | Dimension name (must exist in `[dimensions.*]`) |
 | `aliases` | array of strings | no | Alternative names for parsing |
+| `scalable` | boolean | no | Allow scale prefixes. Defaults to `true`. Set it to `false` to reject prefixed spellings of this unit. |
+| `default_kind` | string | no | Kind name or alias. The loader checks the file's kind lattice first, then the active lattice, and stores the canonical name. An unknown kind raises `GraphLoadError`. |
+| `base_form` | table | no | Decomposition of this unit into a numeric multiplier and a product of powers of other units |
+
+For instance, the catalog sets `default_kind = "plane_angle"` on
+`arcminute`. The `dimension` field still names the dimension, `"angle"`.
+
+### `[units.base_form]`
+
+The table belongs to the preceding `[[units]]` entry. In the example above,
+one foot is `0.3048 × meter¹`. The loader registers all units and aliases
+before resolving the factors, so a factor can refer to a later entry.
+
+| Key | Type | Required | Description |
+|-----|------|----------|-------------|
+| `prefactor` | number | no | Multiplier for the product, default `1.0` |
+| `factors` | array of pairs | no | Each pair is `[unit_name, exponent]`. An empty or omitted list gives the multiplicative identity. |
+
+For an exact ratio, compose the prefactor in `Fraction` arithmetic and convert
+to `float` once. For example, write `0.5555555555555556` for
+`float(Fraction(5, 9))`. The loader calls `float()` on the prefactor and each
+exponent, so the fraction string `"5/9"` used in a transform matrix would
+fail here. Unknown factor units and malformed pairs raise `GraphLoadError`.
 
 ---
 
@@ -305,12 +341,14 @@ map = { type = "exp", scale = 1.0, base = 10 }
 |-----|------|----------|-------------|
 | `src` | string | yes | Source unit name |
 | `dst` | string | yes | Destination unit name |
-| `factor` | float | no | Linear scale factor (shorthand for `LinearMap`) |
+| `factor` | number or string | no | Linear scale factor (shorthand for `LinearMap`) |
 | `offset` | float | no | Additive offset (with `factor`, shorthand for `AffineMap`) |
 | `rel_uncertainty` | float | no | Relative uncertainty of `factor` (default `0.0`, omitted when exact) |
 | `map` | table | no | Explicit map specification (see [Map Types](#map-types)) |
 
-Exactly one of `factor` or `map` should be present.
+The loader uses `map` when present. Otherwise it defaults `factor` to `1.0`
+and uses an affine map if `offset` is present. A factor may also be an
+expression string referring to a declared constant or one of its aliases.
 
 `rel_uncertainty` is used for edges derived from measured physical constants
 (e.g., Hartree energy, Planck mass). It is omitted on export when `0.0` for
@@ -341,9 +379,11 @@ map = { type = "log", scale = -1, base = 10 }
 |-----|------|----------|-------------|
 | `src` | string | yes | Source unit expression (e.g. `"meter*second^-1"`) |
 | `dst` | string | yes | Destination unit expression |
-| `factor` | float | no | Linear scale factor |
+| `factor` | number or string | no | Linear scale factor or expression |
+| `offset` | float | no | Additive offset for an affine conversion |
+| `rel_uncertainty` | float | no | Relative uncertainty of the scale factor |
 | `map` | table | no | Explicit map specification |
-| `product` | boolean | yes | Always `true` |
+| `product` | boolean | no | The exporter writes `true`. The reader identifies product edges by the section name. |
 
 Unit expressions use `*` for multiplication and `^` for exponents.
 Scale prefixes are baked into names (e.g. `kwatt` for kilowatt).
@@ -379,7 +419,8 @@ transform = "SI_TO_atomic"
 |-----|------|----------|-------------|
 | `src` | string | yes | Source unit name (in source basis) |
 | `dst` | string | yes | Destination unit name (in target basis) |
-| `factor` | float | no | Linear scale factor |
+| `factor` | number or string | no | Linear scale factor or expression |
+| `offset` | float | no | Additive offset for an affine conversion |
 | `rel_uncertainty` | float | no | Relative uncertainty of `factor` (default `0.0`) |
 | `map` | table | no | Explicit map specification |
 | `transform` | string | yes | Transform name (must exist in `[transforms.*]`) |
@@ -447,6 +488,26 @@ declares no aspects: core ships mechanism, domains ship vocabulary.
 
 ---
 
+## `[[formulas]]`
+
+The graph loader reads formulas when the file defines a kind lattice. It
+resolves each input and the output against that lattice. The expression
+describes the relationship for display. The `operation` field selects which
+arithmetic operation the formula matches.
+
+| Key | Type | Required | Description |
+|-----|------|----------|-------------|
+| `name` | string | yes | Formula name |
+| `expression` | string | yes | Human-readable expression |
+| `output_kind` | string | yes | Kind of the result |
+| `inputs` | table | no | Bindings keyed by variable name, each with a required `kind`, e.g. `distance = { kind = "length" }` |
+| `operation` | string | no | `"*"` (default) or `"/"` |
+| `commutative` | boolean | no | Allow swapped inputs. Defaults to `true`. Use `false` for division. |
+| `generalizes` | boolean | no | Accept descendants of the input kinds. Defaults to `false`. |
+| `notes` | string | no | Additional documentation, empty by default |
+
+---
+
 ## `[[constants]]`
 
 Physical constants associated with the graph.
@@ -467,7 +528,8 @@ uncertainty = 0.0
 | `symbol` | string | yes | Short symbol (e.g. `"c"`, `"h"`, `"k_B"`) |
 | `name` | string | yes | Descriptive name |
 | `value` | float | yes | Numeric value in the given units |
-| `unit` | string | yes | Unit expression |
+| `unit` | string | no | Unit expression, empty by default |
+| `aliases` | array of strings | no | Additional symbols accepted in conversion factor expressions |
 | `category` | string | no | Classification (e.g. `"exact"`, `"measured"`, `"derived"`) |
 | `source` | string | no | Data source reference |
 | `uncertainty` | float | no | Standard uncertainty |
@@ -495,7 +557,8 @@ edges = [
 | Key | Type | Required | Description |
 |-----|------|----------|-------------|
 | `description` | string | no | Human-readable description |
-| `edges` | array of tables | yes | Context edges (same format as `[[edges]]`) |
+| `edges` | array of tables | no | Context edges, empty by default. Use the `[[edges]]` keys with numeric factors or explicit maps. Contexts do not receive the graph's constant table. |
+| `contingent` | boolean | no | Set to `true` for a dated relationship. Edges within one such context can compose, but a path cannot combine two different contingent contexts. Defaults to `false`. |
 
 After import, activate a context with `using_context()`:
 
@@ -623,7 +686,7 @@ A small self-contained graph with two units and one edge:
 ```toml
 [package]
 name = "minimal"
-format_version = "1.3"
+format_version = "1.5"
 
 [bases.SI]
 components = [
@@ -643,6 +706,10 @@ aliases = ["m"]
 name = "foot"
 dimension = "length"
 aliases = ["ft"]
+
+[units.base_form]
+prefactor = 0.3048
+factors = [["meter", 1.0]]
 
 [[edges]]
 src = "foot"
