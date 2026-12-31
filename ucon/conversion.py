@@ -151,6 +151,22 @@ class Graph:
     # :meth:`scale_class` performs is paid once per unit. Cleared when edges
     # are added, alongside the conversion caches above.
     _scale_class_cache: dict[Unit, str] = field(default_factory=dict)
+    # Conversion plans: (src, dst) -> _ConversionPlan. Which of
+    # ``Number.to``'s three exit paths applies, its map or factor, its
+    # licensing context and its residual-scale correction: the whole
+    # dispatch, which costs more than the arithmetic it decides on (#409).
+    # Hosted here so graph identity is the memo's *address* rather than
+    # part of its key: :meth:`__eq__` below nulls ``__hash__``, and the
+    # cheapest consistent structural digest of a graph measured 212 us,
+    # about 35x a whole ``Number.to`` call.
+    #
+    # Deliberately holds no strict verdict, so its key and its
+    # invalidation are exactly ``_conversion_cache``'s: cleared by
+    # :meth:`add_edge`, nothing else. ``strict`` is an identity check and
+    # this key is a value key, which cannot tell a ``dataclasses.replace``
+    # clone from the catalog's unit, the one distinction strict mode
+    # exists to make. ``Number.to`` runs that check per call.
+    _conversion_plan_cache: dict[tuple, '_ConversionPlan'] = field(default_factory=dict)
 
     # ------------- Edge Management -------------------------------------------
 
@@ -274,6 +290,9 @@ class Graph:
         # A new edge can change a unit's scale structure (it may be the
         # offset or the log edge that makes it a point or a level).
         self._scale_class_cache.clear()
+        # A new edge can change which path a conversion takes, not just
+        # what that path computes.
+        self._conversion_plan_cache.clear()
 
         # If basis_graph is set, validate cross-basis compatibility
         if self._basis_graph is not None and basis_transform is None:
