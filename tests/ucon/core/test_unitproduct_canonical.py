@@ -47,7 +47,7 @@ from __future__ import annotations
 
 import unittest
 
-from ucon import Scale, Unit, UnitFactor, UnitProduct
+from ucon import Number, Scale, Unit, UnitFactor, UnitProduct
 from ucon.dimension import LENGTH, MASS, NONE
 
 
@@ -319,7 +319,6 @@ class TestCanonicalScaleParticipatesInIdentity(unittest.TestCase):
 
     def test_the_magnitudes_they_yield_differ(self):
         """Why the above matters, rather than being a formality."""
-        from ucon import Number
         self.assertEqual(Number(1, UnitProduct({}, 1.0)).canonical_magnitude, 1.0)
         self.assertEqual(Number(1, UnitProduct({}, 100.0)).canonical_magnitude, 100.0)
 
@@ -340,9 +339,9 @@ class TestCanonicalScaleParticipatesInIdentity(unittest.TestCase):
 
 class TestDerivedValueMemoization(unittest.TestCase):
     """
-    ``shorthand`` and ``__hash__`` are memoized on the instance (#411).
+    The instance memoizes ``name``, ``shorthand`` and ``__hash__`` (#308, #411).
 
-    Both are pure functions of ``factors`` and ``canonical_scale``, which are
+    All are pure functions of ``factors`` and ``canonical_scale``, which are
     written only by ``__init__``. These tests pin the two properties a cache
     must not disturb: the value has to match what the uncached computation
     would have produced, and cache warmth must not perturb equality or
@@ -357,6 +356,14 @@ class TestDerivedValueMemoization(unittest.TestCase):
 
     def _product(self):
         return UnitProduct({self.g: 1.0, self.m: -1.0})
+
+    def test_number_construction_leaves_product_names_lazy(self):
+        product = self._product()
+        Number(1, product)
+        self.assertNotIn('_name_cache', product.__dict__)
+        self.assertEqual(product.name, "gram/meter")
+        self.assertEqual(product.__dict__['_name_cache'], "gram/meter")
+        self.assertNotIn('_shorthand_cache', product.__dict__)
 
     def test_shorthand_is_not_computed_until_asked(self):
         product = self._product()
@@ -413,6 +420,7 @@ class TestDerivedValueMemoization(unittest.TestCase):
         compare equal and hash equal -- a cache is not part of identity.
         """
         warm, cold = self._product(), self._product()
+        warm.name
         warm.shorthand
         hash(warm)
         self.assertEqual(warm, cold)

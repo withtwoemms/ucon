@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `UnitProduct.name` now includes the names and scale prefixes of its
+  factors (#308). For example, `parse_unit("kg").name` returns `"kilogram"`
+  and `(units.meter / units.second).name` returns `"meter/second"`.
+  `str(product)` displays the shorthand (`m/s`), while `repr(product)`
+  keeps the debug form (`<UnitProduct m/s>`).
 
 ## [2.4.9] - 2026-12-30
 

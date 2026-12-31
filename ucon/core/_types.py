@@ -104,9 +104,12 @@ def _deprecated_ratio_units_in(unit) -> tuple:
     ``kg*%``. Attribute access is duck-typed because this runs before
     ``UnitProduct`` is defined.
     """
-    if getattr(unit, "name", None) in _DEPRECATED_RATIO_NAMES:
-        return (unit.name,)
+    # Inspect products structurally. Asking for their display name here
+    # would render every product on the Number construction path.
     factors = getattr(unit, "factors", None)
+    if factors is None:
+        name = getattr(unit, "name", None)
+        return (name,) if name in _DEPRECATED_RATIO_NAMES else ()
     if not factors:
         return ()
     found = []
@@ -1303,7 +1306,6 @@ class UnitProduct:
         - Scale is part of the identity of a UnitFactor, not metadata.
         """
 
-        self.name = ""
         self.aliases = ()
 
         # --- Fast path: single factor, no nesting ---
@@ -1513,13 +1515,8 @@ class UnitProduct:
     # ------------- Rendering -------------------------------------------------
 
     @classmethod
-    def _append(cls, unit: Unit, power: float, num: list[str], den: list[str]) -> None:
-        """
-        Append a unit^power into numerator or denominator list. Works with
-        both Unit and UnitFactor, since UnitFactor exposes dimension,
-        shorthand, name, and aliases.
-        """
-        part = getattr(unit, "shorthand", "") or getattr(unit, "name", "") or ""
+    def _append(cls, part: str, power: float, num: list[str], den: list[str]) -> None:
+        """Append a rendered factor with its exponent to the appropriate side."""
         if not part:
             # An anonymous unity has nothing to render; a *named* dimension-one
             # unit does, and must show -- otherwise ``USD/h`` prints as
@@ -1541,6 +1538,37 @@ class UnitProduct:
             else:
                 den.append(part + fmt_exp(-power))
 
+    def _render(self, *, long_names: bool) -> str:
+        num: list[str] = []
+        den: list[str] = []
+        for factor, power in self.factors.items():
+            if long_names and factor.name:
+                prefix = "" if factor.scale is Scale.one else factor.scale.name
+                part = f"{prefix}{factor.name}"
+            else:
+                part = factor.shorthand or factor.name
+            self._append(part, power, num, den)
+
+        numerator = "·".join(num) or "1"
+        if not den:
+            return numerator
+        denominator = "·".join(den)
+        if len(den) > 1:
+            return f"{numerator}/({denominator})"
+        return f"{numerator}/{denominator}"
+
+    @property
+    def name(self) -> str:
+        """Full factor names with scale prefixes, e.g. 'kilogram·meter/second²'."""
+        cached = self.__dict__.get('_name_cache')
+        if cached is None:
+            cached = self._render(long_names=True)
+            self._name_cache = cached
+        return cached
+
+    def __str__(self) -> str:
+        return self.shorthand
+
     @property
     def shorthand(self) -> str:
         """
@@ -1559,29 +1587,10 @@ class UnitProduct:
         one.
         """
         cached = self.__dict__.get('_shorthand_cache')
-        if cached is not None:
-            return cached
-
-        if not self.factors:
-            result = "1"
-        else:
-            num: list[str] = []
-            den: list[str] = []
-
-            for u, power in self.factors.items():
-                self._append(u, power, num, den)
-
-            numerator = "·".join(num) or "1"
-            denominator = "·".join(den)
-            if not denominator:
-                result = numerator
-            elif len(den) > 1:
-                result = f"{numerator}/({denominator})"
-            else:
-                result = f"{numerator}/{denominator}"
-
-        self.__dict__['_shorthand_cache'] = result
-        return result
+        if cached is None:
+            cached = self._render(long_names=False)
+            self._shorthand_cache = cached
+        return cached
 
     def fold_scale(self) -> float:
         """
