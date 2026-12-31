@@ -54,6 +54,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   21 keys this release inherited are unchanged.
 
 
+### Changed
+
+- **`Number.to` memoizes its dispatch decision on the graph** (#409,
+  `ucon/core/_types.py`, `ucon/conversion.py`). Choosing between the method's
+  three exit paths cost more than the arithmetic it chose, and nothing in that
+  choice reads the magnitude, so it is now derived once per `(src, dst)` pair
+  and recorded in `Graph._conversion_plan_cache`. The prelude moved into
+  `Number._conversion_plan`, which returns the path, its map or `fold_scale`
+  ratio, its licensing context and its residual-scale correction; what remains
+  in `to` is the part that reads the value.
+
+  Measured against `fc92c21` with `make benchmark-regression --ref main`,
+  best-of-9, one process per case, control settled at 0.4% between arms:
+  `convert.scalar` 1.33x, `convert.scale-only` 1.75x, `convert.string` 1.30x,
+  `convert.compound` 1.80x, `convert.cross-dimension` 1.36x. Every other case
+  in the harness is inside the noise band. The compound figure was not
+  predicted: v2.4.6 projected roughly 1.4x on the scale-only path alone and
+  nothing for the others.
+
+  **The strict guard stays outside the memo**, against the design #409 recorded
+  when v2.4.6 declined it. That design keyed on `(src, dst, strict)` and had
+  the plan carry the verdict of `contains_unit_by_identity`, on the reasoning
+  that the verdict is a pure function of `(graph, src)`. It is, but the key is
+  a *value* key and the guard is an *identity* check: `dataclasses.replace` on
+  a frozen `Unit` yields an instance that is `==` to the catalog's and shares
+  its entry, while being the one case `strict=True` exists to refuse. The plan
+  therefore records only whether its path consults the guard, `to` runs the
+  check per call against its own source, and the memo's invalidation is exactly
+  `_conversion_cache`'s: `add_edge`, nothing else. Had it held the verdict it
+  would also have needed clearing in `register_unit`, which writes the
+  `_name_registry_cs` the guard falls back to.
 ### Deprecated
 
 - **Rung two for the six linear ratio units** (#404, `ucon/core/_types.py`).
