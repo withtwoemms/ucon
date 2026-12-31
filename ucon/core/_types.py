@@ -73,9 +73,10 @@ from ucon.kinds.types import JoinPolicy, Kind
 _UNITY_NAMES = frozenset({"", "one"})
 
 #: Linear ratio units that [ADR 013] retires in favour of a ``Scale`` on the
-#: unity unit, paired with the scale that replaces each. Rung one of the
-#: deprecation ladder (#393) warns here; rung two raises it to
-#: ``DeprecationWarning``; removal is 3.0.0.
+#: unity unit, paired with the scale that replaces each. Rung one warned here
+#: from v2.4.3 (#393); rung two raised the class to ``DeprecationWarning`` at
+#: v2.5.0 (#404), which is the first rung a caller sees under Python's default
+#: filters. Removal is 3.0.0.
 #:
 #: ``basis_point``'s replacement became expressible only in 2.4.2 (#390) --
 #: before exact ``Scale`` powers, 10**-4 had no representation at all.
@@ -207,13 +208,19 @@ def _deprecated_ratio_units_in(unit) -> tuple:
 
 
 def _warn_deprecated_ratio_units(unit) -> None:
-    """Emit rung one for every retiring ratio unit ``unit`` carries.
+    """Emit rung two for every retiring ratio unit ``unit`` carries (#404).
 
     Warns at :class:`Number` construction rather than on attribute access:
     ``ucon.units`` injects its units into the module dict at import, so a
     module ``__getattr__`` would never fire for them. Construction also
     catches a unit however it was obtained -- attribute, alias or parsed
     string.
+
+    ``DeprecationWarning`` rather than ``PendingDeprecationWarning`` since
+    v2.5.0. This cohort entered the ladder at v2.4.3, so the warning window
+    the policy asks for is open, and this is the rung callers actually see:
+    Python's default filters show ``DeprecationWarning`` in ``__main__``
+    while keeping ``PendingDeprecationWarning`` silent everywhere.
     """
     names = _deprecated_ratio_units_in(unit)
     if not names:
@@ -225,7 +232,7 @@ def _warn_deprecated_ratio_units(unit) -> None:
             f"3.0.0. Use a Scale on the unity unit instead: "
             f"UnitFactor(units.one, {replacements[name]}). "
             f"See docs/internal/decisions/013-the-vector-is-the-only-carrier.md.",
-            PendingDeprecationWarning,
+            DeprecationWarning,
             stacklevel=4,
         )
 

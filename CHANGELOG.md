@@ -56,6 +56,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Deprecated
 
+- **Rung two for the six linear ratio units** (#404, `ucon/core/_types.py`).
+  `fraction`, `percent`, `permille`, `basis_point`, `ppm` and `ppb` emit
+  `DeprecationWarning` at `Number` construction, where they have emitted
+  `PendingDeprecationWarning` since v2.4.3 (#393). Removal is 3.0.0.
+
+  This is the rung callers actually see. Python's default filters show
+  `DeprecationWarning` in `__main__` and keep `PendingDeprecationWarning`
+  silent everywhere, so v2.4.3 opened a window nobody was shown and this
+  release is what shows it. Landing it here keeps the whole ladder inside 2.x
+  with removal at the major boundary, which is what CLAUDE.md's policy asks
+  for.
+
+  Nothing else about the rung changed. The scope, the per-unit replacement
+  scales, the message text and the firing point are all #393's, so #393's
+  tests carry the new class rather than a second set sitting beside them.
+  Three tests were added, each running out of process because the only honest
+  way to assert what the default filters do is to leave them alone:
+  constructing a `percent` is visible in `__main__`, a cohort still on rung
+  one stays silent beside it, and `import ucon` emits nothing even with rung
+  two promoted to an error.
+
+  The cohorts that entered at rung one in this same release are unaffected and
+  reach `DeprecationWarning` at v2.7.0, since the ladder does not let a rung be
+  skipped.
+
 - **Rung one for the three cohorts v2.4.3 held out** (#405). The logarithmic
   ratios, the residual pseudo-dimension tag surface and the count units now
   emit `PendingDeprecationWarning` at `Number` construction. Rung two is
