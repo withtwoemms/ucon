@@ -7,6 +7,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **The ten SI prefixes `Scale` was missing** (#406, `ucon/core/_types.py`,
+  `ucon/resolver.py`). `quetta`, `ronna`, `yotta`, `zetta` and `exa` above
+  `peta`, and `atto`, `zepto`, `yocto`, `ronto` and `quecto` below `femto`.
+  Iteration over `Scale` now yields 31 members rather than 21, and
+  `Scale.of(10, 30)` returns `Scale.quetta` where it returned an unnamed
+  member rendering `10^30`.
+
+  This is naming, not new capability. Since #390 (v2.4.2) the conventional
+  prefixes are a registry over `Exponent` rather than the set of
+  representable scales, so every one of these ten powers was already exact
+  and already reachable. **No member is added at 10⁻⁴**: `Scale.of(10, -4)`
+  is exact and renders `10^-4`, and `‱` is a symbol this project would be
+  coining rather than representing, which is why
+  [ADR 013](docs/internal/decisions/013-the-vector-is-the-only-carrier.md) §2's
+  "one member is added" for `basis_point` was withdrawn by its 2026-11-22
+  amendment.
+
+  Three consequences, each pinned by a test.
+
+  **`nearest()` clamps further out.** It answers from the same iteration, so
+  the bottom of the table moved from `femto` to `quecto` and the top from
+  `peta` to `quetta`. A value near 10⁻²⁰ lands on `zepto` where it used to
+  clamp to `femto`. #390's own record of `femto × femto` returning `femto`
+  was a symptom of that clamping; that product is `Scale.quecto` now, where
+  it rendered `10^-30` at v2.4.2.
+
+  **Eight catalog symbols needed priority.** `_lookup_factor` attempts
+  prefix decomposition *before* an exact name lookup, which is what makes
+  `kg` a kilo-gram rather than the kilogram unit. Introducing `a`, `y`, `z`,
+  `r`, `q`, `E`, `Y`, `Z`, `R` and `Q` put eight existing symbols within
+  reach of it: `yd` would have read as yocto-day rather than yard, `au` as
+  atto-dalton rather than astronomical unit, and likewise `Eh`, `ah`, `asb`,
+  `at`, `qt` and `rd`. They join `_PRIORITY_ALIASES`, where `ft` has stood
+  against femto-tonne since before this release. A test derives the set from
+  the catalog and asserts it is exactly those eight, so a later unit whose
+  symbol starts with one of the ten cannot slip past.
+
+  **`Scale.by_value()` stopped collapsing its keys.** It rounded to fifteen
+  *decimal places*, which is the identity on every prefix down to `femto`
+  and sends every power below it to `0.0`, so `atto` through `quecto` would
+  have shared one key of which the dict keeps one. Exact powers of ten are
+  already exact floats, so the rounding absorbed no noise and is gone. The
+  21 keys this release inherited are unchanged.
+
 
 ## [2.4.9] - 2026-12-30
 

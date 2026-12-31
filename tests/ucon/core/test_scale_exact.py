@@ -22,6 +22,12 @@ multiplication; adding the full SI prefix set *raises* the unnamed count
 from 208 to 528. So the conventional prefixes are a registry over
 ``Exponent`` rather than the set of representable scales.
 
+#406 then added the ten SI prefixes the registry was missing, which leaves
+that argument intact: a registry over ``Exponent`` is precisely what lets a
+name be added without changing what is representable. It does move two of the
+cases below. ``femto * femto`` and ``femto ** 2`` land on ``quecto`` now that
+10⁻³⁰ has a name, where they rendered ``10^-30`` before.
+
 What these tests pin:
 
 1. **Exactness** — every single-base product, quotient and power is exact.
@@ -50,7 +56,7 @@ class TestExactness(unittest.TestCase):
         cases = [
             (Scale.kilo * Scale.deca, 1e4, "10^4"),
             (Scale.centi * Scale.centi, 1e-4, "10^-4"),
-            (Scale.femto * Scale.femto, 1e-30, "10^-30"),
+            (Scale.femto * Scale.femto, 1e-30, "quecto"),
         ]
         for result, expected, rendered in cases:
             with self.subTest(rendered=rendered):
@@ -60,7 +66,12 @@ class TestExactness(unittest.TestCase):
                 self.assertEqual(result.name, rendered)
 
     def test_every_single_base_product_and_quotient_is_exact(self):
-        """All 522 single-base operations, exhaustively."""
+        """All 1322 single-base operations, exhaustively.
+
+        522 before #406 named the ten absent SI prefixes: 25 decimal members
+        and 6 binary ones pair within their own base, and each pair is both
+        multiplied and divided, so 25² + 6² = 661 pairs over two operations.
+        """
         checked = 0
         for a in Scale:
             for b in Scale:
@@ -77,13 +88,13 @@ class TestExactness(unittest.TestCase):
                         got, want, delta=abs(want) * 1e-12,
                         msg=f"{a.name} {symbol} {b.name}",
                     )
-        self.assertEqual(checked, 522)
+        self.assertEqual(checked, 1322)
 
     def test_power_is_exact(self):
         """``__pow__`` keeps the exact power rather than approximating."""
         self.assertEqual((Scale.centi ** 2).name, "10^-4")
         self.assertEqual((Scale.kilo ** 3).name, "giga")
-        self.assertEqual((Scale.femto ** 2).name, "10^-30")
+        self.assertEqual((Scale.femto ** 2).name, "quecto")
 
 
 class TestIdentityAndInterning(unittest.TestCase):
@@ -120,7 +131,7 @@ class TestEnumSurface(unittest.TestCase):
     def test_iteration_yields_only_conventional_prefixes(self):
         """``nearest()``, ``all()`` and the parser map iterate ``Scale``."""
         members = list(Scale)
-        self.assertEqual(len(members), 21)
+        self.assertEqual(len(members), 31)
         self.assertNotIn(Scale.centi * Scale.centi, members)
         for member in members:
             self.assertIsNotNone(member._name_)

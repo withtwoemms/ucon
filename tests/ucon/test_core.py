@@ -510,7 +510,18 @@ class TestScaleInternals(unittest.TestCase):
         # Each value’s evaluated form should appear in by_value keys
         for (base, power), name in mapping.items():
             val = Scale[name].value.evaluated
-            self.assertIn(round(val, 15), value_map)
+            self.assertIn(val, value_map)
+
+    def test_by_value_keys_one_member_each(self):
+        """No two prefixes share a key.
+
+        ``by_value`` rounded to fifteen decimal places until #406, which is
+        the identity above 10⁻¹⁵ and sends every power below it to ``0.0``,
+        so ``atto`` through ``quecto`` would have collapsed onto one key.
+        """
+        self.assertEqual(len(Scale.by_value()), len(list(Scale)))
+        for scale in Scale:
+            self.assertEqual(Scale.by_value()[scale.value.evaluated], scale.name)
 
     def test_all_and_by_value_are_cached(self):
         # Call multiple times and ensure they’re same object (cached)
