@@ -46,6 +46,9 @@ For information units (bits, bytes). These use powers of 2.
 
 | Name | Prefix | Factor | Power |
 |------|--------|--------|-------|
+| exbi | Ei | 1,152,921,504,606,846,976 | 2^60 |
+| pebi | Pi | 1,125,899,906,842,624 | 2^50 |
+| tebi | Ti | 1,099,511,627,776 | 2^40 |
 | gibi | Gi | 1,073,741,824 | 2^30 |
 | mebi | Mi | 1,048,576 | 2^20 |
 | kibi | Ki | 1,024 | 2^10 |

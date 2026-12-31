@@ -123,6 +123,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Nothing changes behaviourally, and `PendingDeprecationWarning` is silent under
   Python's default filters. `import ucon` emits nothing.
 
+### Documentation
+
+- **The binary prefix tables list all six members** (#406,
+  `docs/reference/scales-and-prefixes.md`, `docs/reference/api.md`). `exbi`,
+  `pebi` and `tebi` have been in `Scale` since the binary prefixes landed, but
+  both reference tables stopped at `gibi`. The same omission the decimal table
+  carried, so it is corrected in the same place.
+
 
 ## [2.4.9] - 2026-12-30
 

@@ -287,6 +287,9 @@ from ucon import Scale
 | `Scale.yocto` | y | 10^-24 |
 | `Scale.ronto` | r | 10^-27 |
 | `Scale.quecto` | q | 10^-30 |
+| `Scale.exbi` | Ei | 2^60 |
+| `Scale.pebi` | Pi | 2^50 |
+| `Scale.tebi` | Ti | 2^40 |
 | `Scale.gibi` | Gi | 2^30 |
 | `Scale.mebi` | Mi | 2^20 |
 | `Scale.kibi` | Ki | 2^10 |
