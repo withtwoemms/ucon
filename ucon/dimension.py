@@ -331,10 +331,13 @@ class Dimension(metaclass=_DimensionMeta):
         """
         warnings.warn(
             "Pseudo-dimensions are deprecated and will be removed in "
-            "ucon 3.0.0. Declare a Kind over the dimensionless "
-            "dimension instead: kinds carry the semantic isolation "
-            "pseudo-dimensions approximate, and participate in "
-            "lattice joins and formula dispatch.",
+            "ucon 3.0.0. The replacement depends on what the tag was "
+            "isolating: a countable takes a count label, carried by the "
+            "count signature; a ratio takes a Scale on the unity unit; "
+            "anything else takes a Kind over the dimensionless dimension, "
+            "which carries the semantic isolation pseudo-dimensions "
+            "approximate and participates in lattice joins and formula "
+            "dispatch.",
             PendingDeprecationWarning,
             stacklevel=2,
         )

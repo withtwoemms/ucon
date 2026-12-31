@@ -96,6 +96,105 @@ _DEPRECATED_RATIO_UNITS = (
 _DEPRECATED_RATIO_NAMES = frozenset(name for name, _ in _DEPRECATED_RATIO_UNITS)
 
 
+#: The three cohorts v2.4.3's rung one deliberately excluded, entering the
+#: ladder at v2.5.0 (#405). Rung two is v2.7.0; removal is 3.0.0. Each row
+#: pairs the unit names with the sentence the warning uses for them, because
+#: these targets differ per cohort where the ratio units' differ per unit.
+#:
+#: The tags cohort is the angle family alone. Once ``_DEPRECATED_RATIO_UNITS``
+#: and the other two rows are counted, those eight are the only units in the
+#: catalog still carrying a builtin pseudo-dimension tag, so they are the
+#: whole of what the tag retirement leaves unwarned. [ADR 014] §10 routes them
+#: to kinds on unity while routing ``count`` to the count signature and
+#: ``ratio`` to ``Scale``, which is why the count units carry their own row
+#: rather than sharing this one.
+#:
+#: Tuples rather than a dict, as with the ratio table: the module holds no
+#: mutable state, and three rows make the cold-path scan free.
+_RUNG_ONE_COHORTS = (
+    (
+        ("bel", "decibel", "neper", "nines"),
+        "Use the logarithmic chart instead: these carry a ratio scale rather "
+        "than a level, so the transform belongs to the chart stratum. "
+        "See docs/internal/decisions/013-the-vector-is-the-only-carrier.md.",
+    ),
+    (
+        ("each", "flop", "op", "instruction", "cycle", "request", "event"),
+        "Use a count label instead: the count part of the dimension pair "
+        "carries the countable, so the count signature replaces the tag. "
+        "See docs/internal/decisions/014-counting-is-not-measuring.md.",
+    ),
+    (
+        (
+            "radian",
+            "degree",
+            "gradian",
+            "turn",
+            "arcminute",
+            "arcsecond",
+            "steradian",
+            "square_degree",
+        ),
+        "Declare a Kind over the dimensionless dimension instead: the angle "
+        "family becomes kinds on unity when the pseudo-dimension tags retire. "
+        "See docs/internal/decisions/014-counting-is-not-measuring.md.",
+    ),
+)
+
+#: Membership test for the hot path, mirroring ``_DEPRECATED_RATIO_NAMES``.
+_RUNG_ONE_NAMES = frozenset(
+    name for names, _ in _RUNG_ONE_COHORTS for name in names
+)
+
+
+def _units_in(unit, names: frozenset) -> tuple:
+    """Names drawn from ``names`` that ``unit`` carries.
+
+    Covers both a bare :class:`Unit` and a :class:`UnitProduct`, so a
+    retiring unit is caught whether it arrives alone or as a factor of a
+    product. Attribute access is duck-typed because this runs before
+    ``UnitProduct`` is defined.
+    """
+    if getattr(unit, "name", None) in names:
+        return (unit.name,)
+    factors = getattr(unit, "factors", None)
+    if not factors:
+        return ()
+    found = []
+    for factor in factors:
+        name = getattr(getattr(factor, "unit", factor), "name", None)
+        if name in names:
+            found.append(name)
+    return tuple(found)
+
+
+def _warn_rung_one_units(unit) -> None:
+    """Emit rung one for every cohort unit ``unit`` carries (#405).
+
+    Fires at :class:`Number` construction for the same reason the ratio
+    rung does: ``ucon.units`` injects its units into the module dict at
+    import, so a module ``__getattr__`` would never fire for them. The
+    builtin tagged dimensions stay silent at declaration so ``import
+    ucon`` emits nothing, which leaves construction as the only place a
+    caller reaching for one can be told.
+    """
+    names = _units_in(unit, _RUNG_ONE_NAMES)
+    if not names:
+        return
+    for name in names:
+        guidance = next(
+            sentence
+            for cohort, sentence in _RUNG_ONE_COHORTS
+            if name in cohort
+        )
+        warnings.warn(
+            f"{name!r} as a unit is deprecated and will be removed in ucon "
+            f"3.0.0. {guidance}",
+            PendingDeprecationWarning,
+            stacklevel=4,
+        )
+
+
 def _deprecated_ratio_units_in(unit) -> tuple:
     """Names of retiring ratio units carried by ``unit``.
 
@@ -104,17 +203,7 @@ def _deprecated_ratio_units_in(unit) -> tuple:
     ``kg*%``. Attribute access is duck-typed because this runs before
     ``UnitProduct`` is defined.
     """
-    if getattr(unit, "name", None) in _DEPRECATED_RATIO_NAMES:
-        return (unit.name,)
-    factors = getattr(unit, "factors", None)
-    if not factors:
-        return ()
-    found = []
-    for factor in factors:
-        name = getattr(getattr(factor, "unit", factor), "name", None)
-        if name in _DEPRECATED_RATIO_NAMES:
-            found.append(name)
-    return tuple(found)
+    return _units_in(unit, _DEPRECATED_RATIO_NAMES)
 
 
 def _warn_deprecated_ratio_units(unit) -> None:
@@ -2051,6 +2140,8 @@ class Number:
         # Rung one of the linear-ratio retirement (#393). Placed after the
         # unit is settled so the default empty product is not inspected.
         _warn_deprecated_ratio_units(self.unit)
+        # Rung one for the cohorts v2.4.3 held out (#405).
+        _warn_rung_one_units(self.unit)
         if self.kind is None:
             # A unit may declare the kind it measures by default; an
             # explicit kind= (handled by the guard above) always wins.

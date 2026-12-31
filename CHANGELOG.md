@@ -54,6 +54,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   21 keys this release inherited are unchanged.
 
 
+### Deprecated
+
+- **Rung one for the three cohorts v2.4.3 held out** (#405). The logarithmic
+  ratios, the residual pseudo-dimension tag surface and the count units now
+  emit `PendingDeprecationWarning` at `Number` construction. Rung two is
+  v2.7.0; removal is 3.0.0.
+
+  | cohort | units | migration target |
+  |---|---|---|
+  | logarithmic ratios | `bel`, `decibel`, `neper`, `nines` | the logarithmic chart |
+  | count units | `each`, `flop`, `op`, `instruction`, `cycle`, `request`, `event` | a count label |
+  | the tags | `radian`, `degree`, `gradian`, `turn`, `arcminute`, `arcsecond`, `steradian`, `square_degree` | kinds on unity |
+
+  v2.4.3 excluded all three on one principle: a warning that cannot name a path
+  a caller can take is noise. At the time every target landed at v3.2.0.
+  [ADR 014] moves the count units' target to v3.0.0 as a count label, a full
+  major sooner, so the warning can now name it. The other two need rung one
+  somewhere in 2.x or they cannot be removed at v3.0.0 without skipping the
+  ladder, and v2.5.0 is the last release that leaves room for rung two at
+  v2.7.0.
+
+  The tags cohort is the angle family because that is all the tag retirement
+  leaves unwarned: `count`'s entire unit surface is the count units, `ratio`'s
+  is the four logarithmic ratios plus the six linear ones already warning since
+  2.4.3, and those eight are the remainder. [ADR 014] §10 routes them to kinds
+  on unity while routing `count` to the count signature and `ratio` to `Scale`,
+  so each cohort names its own target rather than a shared one. Declaring a
+  pseudo-dimension has warned since the tag was introduced; what was missing was
+  any warning for a caller reaching for a unit that carries one, since the
+  builtin four are declared silently so `import ucon` emits nothing.
+
+  `Dimension.pseudo()`'s message now names all three routes. It previously said
+  only "declare a Kind over the dimensionless dimension", which [ADR 014]
+  superseded for two of the four tags.
+
+  The warning fires at construction for the reason #393 recorded: `ucon.units`
+  injects its units into the module dict at import, so a module `__getattr__`
+  never fires for them. Construction also catches a unit however it was
+  obtained, and catches one hiding as a factor of a product, so `flop/s` warns
+  too.
+
+  Nothing changes behaviourally, and `PendingDeprecationWarning` is silent under
+  Python's default filters. `import ucon` emits nothing.
+
+
 ## [2.4.9] - 2026-12-30
 
 ### Added
