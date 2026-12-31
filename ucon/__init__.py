@@ -103,6 +103,7 @@ from ucon.system import (
     UnitSystem,
     active,
     active_formulas,
+    active_aspects,
     active_kinds,
     active_strict,
     active_system,
@@ -111,12 +112,13 @@ from ucon.system import (
 from ucon.formulas import FormulaRegistry
 from ucon.aspects import (
     Aspect,
+    AspectForest,
     AspectError,
     AspectClaimRefused,
     AspectNotApplicable,
     AspectRefused,
 )
-from ucon.kinds import Kind, KindLattice
+from ucon.kinds import JoinPolicy, JoinRefused, Kind, KindLattice
 from ucon.dimension import (
     Dimension,
     all_dimensions,
@@ -142,6 +144,8 @@ from ucon.contexts import (
 from ucon.packages import ConstantDef, EdgeDef, PackageLoadError, UnitDef, UnitPackage, load_package
 from ucon.resolver import parse_unit, register_unit
 from ucon.parsing import ParseError, parse, parse_dimension
+from ucon.parsing.aspects import load_aspects_file, parse_aspects_payload
+from ucon.parsing.kinds import load_kinds_file, parse_kinds_payload
 
 
 # ---------------------------------------------------------------------------
@@ -198,10 +202,13 @@ __all__ = [
     'FormulaRegistry',
     'InvalidRename',
     'Aspect',
+    'AspectForest',
     'AspectError',
     'AspectClaimRefused',
     'AspectNotApplicable',
     'AspectRefused',
+    'JoinPolicy',
+    'JoinRefused',
     'Kind',
     'KindLattice',
     'RegistryDiff',
@@ -244,6 +251,7 @@ __all__ = [
     # System
     'active',
     'active_formulas',
+    'active_aspects',
     'active_kinds',
     'active_strict',
     'active_system',
@@ -254,8 +262,12 @@ __all__ = [
     'get_default_graph',
     'register_unit',
     'load_package',
+    'load_aspects_file',
+    'load_kinds_file',
     'parse',
+    'parse_aspects_payload',
     'parse_dimension',
+    'parse_kinds_payload',
     'parse_unit',
     'resolve_dimension',
     'using_conversion_graph',

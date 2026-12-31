@@ -52,6 +52,104 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Python's default filters. `import ucon` emits nothing.
 
 
+## [2.4.9] - 2026-12-30
+
+### Added
+
+- **`ActiveContext` carries an aspect forest** (#457, `ucon/system/__init__.py`,
+  `ucon/_bootstrap.py`, `ucon/__init__.py`). The context bundled a
+  `KindLattice` and no forest, so a caller composing a calculation context
+  could scope one of the two peer strata and had to thread the other by hand.
+  ADR 008 makes `Aspect` a peer of `Kind`; the context did not reflect that
+  peerage, because `ActiveContext` arrived at v2.0 and the aspect stratum at
+  v2.2.0, and the field for the sibling was never added alongside. The forest
+  itself was never missing: `ConversionGraph._aspect_forest` has carried it
+  since v2.4.0 and the cache round-trips it, which is why `Number` arithmetic
+  already consults aspects. What was missing was the scoping surface. Now
+  `active().aspects` returns the active `AspectForest`, `active_aspects()`
+  joins the accessor set beside `active_kinds()`, and `use(system,
+  aspects=forest)` scopes a forest for a with-block, inheriting from the
+  enclosing context when unsupplied and restoring on exit, exactly as
+  `formulas`, `kinds` and `strict` already do. Eager initialization defaults the
+  field from the graph the way it already defaults `kinds`, so after
+  `import ucon` the shipped catalog's thirteen aspects are reachable from the
+  context rather than only through the graph.
+
+  `AspectForest` is exported from the top level alongside `Aspect`, since a
+  caller cannot pass `aspects=` without naming the type.
+
+  **The field is declared after `strict` rather than beside `kinds`.** Grouping
+  it with its peer would shift `strict` and break positional construction of
+  `ActiveContext`, which is not an additive change. The ordering is a
+  compatibility constraint and the docstring carries the peerage instead; a
+  test pins it, so a later tidy-up cannot silently reorder the fields.
+
+- **The TOML ontology loaders and the join-policy symbols ship from the top
+  level** (#458, `ucon/__init__.py`). `load_kinds_file`,
+  `parse_kinds_payload`, `load_aspects_file`, `parse_aspects_payload`,
+  `JoinPolicy` and `JoinRefused` are now exported from `ucon` and listed in
+  `ucon.__all__`. All six were reachable only at `ucon.kinds` and
+  `ucon.parsing`, which CLAUDE.md does not treat as the public surface, and the
+  published currency guide instructed readers to import two of them that way.
+  A caller composing a calculation context from loadable ontologies was
+  therefore reaching past the declared API to do the thing the guides describe.
+
+  Nothing moved and nothing was renamed; the submodule paths keep working and
+  resolve to the same objects, which a test pins. Inside `ucon.parsing` the
+  four loaders stay lazy, since their deferral exists to keep `ucon.kinds` and
+  `ucon.aspects` off the `ucon.units` to `ucon.resolver` bootstrap path, and
+  the top-level re-export happens after both are loaded.
+
+  Two guides now print the supported import. `docs/guides/conversion-contexts.md`
+  folds its second import line into the first, and
+  `docs/architecture/kind-of-quantity.md` takes `JoinPolicy` from `ucon`.
+
+  `tests/ucon/test_public_surface.py` is new, and holds the package to its own
+  declaration: every name in `ucon.__all__` resolves, the list has no
+  duplicates, and each of the six loads a fixture or builds a lattice through
+  the top-level name.
+
+### Documentation
+
+- **The finance walkthrough stops teaching a declined architecture and a defect
+  the library refuses** (#461, `docs/guides/domain-walkthroughs/finance.md`).
+  The page had not been revised since v1.x and two of its sections were not
+  stale but wrong. Its central claim was that modelling a denomination as
+  `Dimension.count` silently conflates money with counts, printed as
+  `dollar(100).to(units.each)` returning `<100 ea>` and
+  `dollar(50) + units.each(3)` returning `<53 USD>`. Neither happens in any
+  setup: with the unit adopted and its system active the first raises
+  `ConversionNotFound` and the second `UnitsNotNormalizable`, and without
+  adoption the first raises `UnitDefinitionMismatch` on graph identity. Two rows
+  of the page's comparison table asserted the same two outcomes. The remedy it
+  proposed, a `currency` basis component with `wage_rate` and `price_per_unit`
+  dimensions over it, is the alternative
+  [ADR 014](docs/internal/decisions/014-counting-is-not-measuring.md) declines,
+  so the page also contradicted the currency guide corrected at v2.4.8 (#450,
+  #451).
+
+  The page now teaches the accepted model: a denomination is a label on a count
+  with no base form and no scaling, roles are kinds with join policies, and a
+  rate is an edge in a dated contingent context. It states where the refusal
+  actually comes from today, which is the absent `base_form` rather than a
+  structural denomination guard, and names the v3.0.0 count signature that makes
+  it structural. It records that the basis component was considered and declined
+  along with the reason, rather than dropping the section silently.
+
+  Three further corrections. The six linear ratio units carry a deprecation
+  admonition naming each one's `Scale` target, since every example in two
+  sections has emitted `PendingDeprecationWarning` since v2.4.3 (#393) and the
+  page said nothing; the warning also carries the rendering caveat that a scale
+  on unity is dropped by `UnitProduct` until #407. The wage chain divides by
+  hours rather than by `units.each`, which returned `<40.86538461538461
+  USD/ea²>` and was only correct because the page read `.quantity` off it and
+  discarded the unit. And `Unit(name=..., shorthand=...)` is gone, since `Unit`
+  has no `shorthand` field, along with the `ucon.core` imports and a block that
+  used `Unit` and `Dimension` without importing them.
+
+  All nine Python blocks on the page run as written and print what they claim.
+
+
 ## [2.4.8] - 2026-12-29
 
 ### Documentation
