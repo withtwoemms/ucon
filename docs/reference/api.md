@@ -262,6 +262,11 @@ from ucon import Scale
 
 | Scale | Prefix | Factor |
 |-------|--------|--------|
+| `Scale.quetta` | Q | 10^30 |
+| `Scale.ronna` | R | 10^27 |
+| `Scale.yotta` | Y | 10^24 |
+| `Scale.zetta` | Z | 10^21 |
+| `Scale.exa` | E | 10^18 |
 | `Scale.peta` | P | 10^15 |
 | `Scale.tera` | T | 10^12 |
 | `Scale.giga` | G | 10^9 |
@@ -277,6 +282,14 @@ from ucon import Scale
 | `Scale.nano` | n | 10^-9 |
 | `Scale.pico` | p | 10^-12 |
 | `Scale.femto` | f | 10^-15 |
+| `Scale.atto` | a | 10^-18 |
+| `Scale.zepto` | z | 10^-21 |
+| `Scale.yocto` | y | 10^-24 |
+| `Scale.ronto` | r | 10^-27 |
+| `Scale.quecto` | q | 10^-30 |
+| `Scale.exbi` | Ei | 2^60 |
+| `Scale.pebi` | Pi | 2^50 |
+| `Scale.tebi` | Ti | 2^40 |
 | `Scale.gibi` | Gi | 2^30 |
 | `Scale.mebi` | Mi | 2^20 |
 | `Scale.kibi` | Ki | 2^10 |
