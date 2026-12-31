@@ -412,21 +412,31 @@ class Scale(Enum):
     kibi  = _ScaleDescriptor(Exponent(2, 10), "Ki", "kibi")
 
     # Decimal
-    peta  = _ScaleDescriptor(Exponent(10, 15), "P", "peta")
-    tera  = _ScaleDescriptor(Exponent(10, 12), "T", "tera")
-    giga  = _ScaleDescriptor(Exponent(10, 9),  "G", "giga")
-    mega  = _ScaleDescriptor(Exponent(10, 6),  "M", "mega")
-    kilo  = _ScaleDescriptor(Exponent(10, 3),  "k", "kilo")
-    hecto = _ScaleDescriptor(Exponent(10, 2),  "h", "hecto")
-    deca  = _ScaleDescriptor(Exponent(10, 1),  "da", "deca")
-    one   = _ScaleDescriptor(Exponent(10, 0),  "",  "")
-    deci  = _ScaleDescriptor(Exponent(10,-1),  "d", "deci")
-    centi = _ScaleDescriptor(Exponent(10,-2),  "c", "centi")
-    milli = _ScaleDescriptor(Exponent(10,-3),  "m", "milli")
-    micro = _ScaleDescriptor(Exponent(10,-6),  "µ", "micro")
-    nano  = _ScaleDescriptor(Exponent(10,-9),  "n", "nano")
-    pico  = _ScaleDescriptor(Exponent(10,-12), "p", "pico")
-    femto = _ScaleDescriptor(Exponent(10,-15), "f", "femto")
+    quetta = _ScaleDescriptor(Exponent(10,  30), "Q",  "quetta")
+    ronna  = _ScaleDescriptor(Exponent(10,  27), "R",  "ronna")
+    yotta  = _ScaleDescriptor(Exponent(10,  24), "Y",  "yotta")
+    zetta  = _ScaleDescriptor(Exponent(10,  21), "Z",  "zetta")
+    exa    = _ScaleDescriptor(Exponent(10,  18), "E",  "exa")
+    peta   = _ScaleDescriptor(Exponent(10,  15), "P",  "peta")
+    tera   = _ScaleDescriptor(Exponent(10,  12), "T",  "tera")
+    giga   = _ScaleDescriptor(Exponent(10,   9), "G",  "giga")
+    mega   = _ScaleDescriptor(Exponent(10,   6), "M",  "mega")
+    kilo   = _ScaleDescriptor(Exponent(10,   3), "k",  "kilo")
+    hecto  = _ScaleDescriptor(Exponent(10,   2), "h",  "hecto")
+    deca   = _ScaleDescriptor(Exponent(10,   1), "da", "deca")
+    one    = _ScaleDescriptor(Exponent(10,   0), "",   "")
+    deci   = _ScaleDescriptor(Exponent(10,  -1), "d",  "deci")
+    centi  = _ScaleDescriptor(Exponent(10,  -2), "c",  "centi")
+    milli  = _ScaleDescriptor(Exponent(10,  -3), "m",  "milli")
+    micro  = _ScaleDescriptor(Exponent(10,  -6), "µ",  "micro")
+    nano   = _ScaleDescriptor(Exponent(10,  -9), "n",  "nano")
+    pico   = _ScaleDescriptor(Exponent(10, -12), "p",  "pico")
+    femto  = _ScaleDescriptor(Exponent(10, -15), "f",  "femto")
+    atto   = _ScaleDescriptor(Exponent(10, -18), "a",  "atto")
+    zepto  = _ScaleDescriptor(Exponent(10, -21), "z",  "zepto")
+    yocto  = _ScaleDescriptor(Exponent(10, -24), "y",  "yocto")
+    ronto  = _ScaleDescriptor(Exponent(10, -27), "r",  "ronto")
+    quecto = _ScaleDescriptor(Exponent(10, -30), "q",  "quecto")
 
     # ---------- Exact construction (#390) ----------
     #
@@ -528,8 +538,16 @@ class Scale(Enum):
         """
         Return a map from evaluated numeric value → Scale name.
         Cached after first access.
+
+        The key is the evaluated value itself. ``round(value, 15)`` rounds to
+        fifteen *decimal places*, not fifteen significant figures, so it is
+        the identity on every prefix down to ``femto`` and collapses
+        ``atto`` through ``quecto`` onto ``0.0``: five members sharing one
+        key, of which the dict would keep one. Exact powers of ten are
+        already exact floats, so there is no float noise for a rounding step
+        to absorb.
         """
-        return {round(s.value.exponent.evaluated, 15): s.name for s in Scale}
+        return {s.value.exponent.evaluated: s.name for s in Scale}
 
     @classmethod
     def nearest(cls, value: float, include_binary: bool = False, undershoot_bias: float = 0.75) -> "Scale":
