@@ -36,9 +36,11 @@ ucon models basis points, percent, permille, ppm, and fractions as units of the
 dimensionless quantities like angles.
 
 !!! warning "These units are on the deprecation ladder"
-    Since v2.4.3 the six linear ratio units emit `PendingDeprecationWarning` at
-    construction and are removed in 3.0.0. A ratio is a scale on unity, not a
-    unit of its own, and each has an exact `Scale` target:
+    The six linear ratio units emit `DeprecationWarning` at construction since
+    v2.5.0, having emitted `PendingDeprecationWarning` since v2.4.3, and are
+    removed in 3.0.0. This rung is visible under Python's default filters where
+    the first was not. A ratio is a scale on unity, not a unit of its own, and
+    each has an exact `Scale` target:
 
     | Unit | Target |
     |------|--------|
