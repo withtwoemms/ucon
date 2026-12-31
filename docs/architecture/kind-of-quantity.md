@@ -329,7 +329,7 @@ partial order: `kinetic_energy ≤ energy`, `gravitational_pe ≤ potential_ener
 refine across dimensions.
 
 ```python
-from ucon.kinds import Kind, KindLattice, JoinPolicy
+from ucon import JoinPolicy, Kind, KindLattice
 from ucon.dimension import LENGTH, MASS, TIME
 
 ENERGY_DIM = (LENGTH ** 2) * MASS / (TIME ** 2)
@@ -519,14 +519,20 @@ can share a file:
 
 ```toml
 [[kinds]]
+name = "specific_energy"
+dimension = "L^2/T^2"
+join_policy = "refuse"
+
+[[kinds]]
 name = "absorbed_dose"
 dimension = "L^2/T^2"
+parent = "specific_energy"
 aliases = ["D"]
 
 [[kinds]]
 name = "equivalent_dose"
 dimension = "L^2/T^2"
-parent = "absorbed_dose"
+parent = "specific_energy"
 aliases = ["H"]
 
 [[formulas]]

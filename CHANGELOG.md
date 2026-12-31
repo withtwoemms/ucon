@@ -11,6 +11,328 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Added local and CI quality gates for runtime formatting and style checks with
   Ruff, plus a Pyright type-check target (`make check`) (#53).
+- **The ten SI prefixes `Scale` was missing** (#406, `ucon/core/_types.py`,
+  `ucon/resolver.py`). `quetta`, `ronna`, `yotta`, `zetta` and `exa` above
+  `peta`, and `atto`, `zepto`, `yocto`, `ronto` and `quecto` below `femto`.
+  Iteration over `Scale` now yields 31 members rather than 21, and
+  `Scale.of(10, 30)` returns `Scale.quetta` where it returned an unnamed
+  member rendering `10^30`.
+
+  This is naming, not new capability. Since #390 (v2.4.2) the conventional
+  prefixes are a registry over `Exponent` rather than the set of
+  representable scales, so every one of these ten powers was already exact
+  and already reachable. **No member is added at 10⁻⁴**: `Scale.of(10, -4)`
+  is exact and renders `10^-4`, and `‱` is a symbol this project would be
+  coining rather than representing, which is why
+  [ADR 013](docs/internal/decisions/013-the-vector-is-the-only-carrier.md) §2's
+  "one member is added" for `basis_point` was withdrawn by its 2026-11-22
+  amendment.
+
+  Three consequences, each pinned by a test.
+
+  **`nearest()` clamps further out.** It answers from the same iteration, so
+  the bottom of the table moved from `femto` to `quecto` and the top from
+  `peta` to `quetta`. A value near 10⁻²⁰ lands on `zepto` where it used to
+  clamp to `femto`. #390's own record of `femto × femto` returning `femto`
+  was a symptom of that clamping; that product is `Scale.quecto` now, where
+  it rendered `10^-30` at v2.4.2.
+
+  **Eight catalog symbols needed priority.** `_lookup_factor` attempts
+  prefix decomposition *before* an exact name lookup, which is what makes
+  `kg` a kilo-gram rather than the kilogram unit. Introducing `a`, `y`, `z`,
+  `r`, `q`, `E`, `Y`, `Z`, `R` and `Q` put eight existing symbols within
+  reach of it: `yd` would have read as yocto-day rather than yard, `au` as
+  atto-dalton rather than astronomical unit, and likewise `Eh`, `ah`, `asb`,
+  `at`, `qt` and `rd`. They join `_PRIORITY_ALIASES`, where `ft` has stood
+  against femto-tonne since before this release. A test derives the set from
+  the catalog and asserts it is exactly those eight, so a later unit whose
+  symbol starts with one of the ten cannot slip past.
+
+  **`Scale.by_value()` stopped collapsing its keys.** It rounded to fifteen
+  *decimal places*, which is the identity on every prefix down to `femto`
+  and sends every power below it to `0.0`, so `atto` through `quecto` would
+  have shared one key of which the dict keeps one. Exact powers of ten are
+  already exact floats, so the rounding absorbed no noise and is gone. The
+  21 keys this release inherited are unchanged.
+
+
+### Deprecated
+
+- **Rung two for the six linear ratio units** (#404, `ucon/core/_types.py`).
+  `fraction`, `percent`, `permille`, `basis_point`, `ppm` and `ppb` emit
+  `DeprecationWarning` at `Number` construction, where they have emitted
+  `PendingDeprecationWarning` since v2.4.3 (#393). Removal is 3.0.0.
+
+  This is the rung callers actually see. Python's default filters show
+  `DeprecationWarning` in `__main__` and keep `PendingDeprecationWarning`
+  silent everywhere, so v2.4.3 opened a window nobody was shown and this
+  release is what shows it. Landing it here keeps the whole ladder inside 2.x
+  with removal at the major boundary, which is what CLAUDE.md's policy asks
+  for.
+
+  Nothing else about the rung changed. The scope, the per-unit replacement
+  scales, the message text and the firing point are all #393's, so #393's
+  tests carry the new class rather than a second set sitting beside them.
+  Three tests were added, each running out of process because the only honest
+  way to assert what the default filters do is to leave them alone:
+  constructing a `percent` is visible in `__main__`, a cohort still on rung
+  one stays silent beside it, and `import ucon` emits nothing even with rung
+  two promoted to an error.
+
+  The cohorts that entered at rung one in this same release are unaffected and
+  reach `DeprecationWarning` at v2.7.0, since the ladder does not let a rung be
+  skipped.
+
+- **Rung one for the three cohorts v2.4.3 held out** (#405). The logarithmic
+  ratios, the residual pseudo-dimension tag surface and the count units now
+  emit `PendingDeprecationWarning` at `Number` construction. Rung two is
+  v2.7.0; removal is 3.0.0.
+
+  | cohort | units | migration target |
+  |---|---|---|
+  | logarithmic ratios | `bel`, `decibel`, `neper`, `nines` | the logarithmic chart |
+  | count units | `each`, `flop`, `op`, `instruction`, `cycle`, `request`, `event` | a count label |
+  | the tags | `radian`, `degree`, `gradian`, `turn`, `arcminute`, `arcsecond`, `steradian`, `square_degree` | kinds on unity |
+
+  v2.4.3 excluded all three on one principle: a warning that cannot name a path
+  a caller can take is noise. At the time every target landed at v3.2.0.
+  [ADR 014] moves the count units' target to v3.0.0 as a count label, a full
+  major sooner, so the warning can now name it. The other two need rung one
+  somewhere in 2.x or they cannot be removed at v3.0.0 without skipping the
+  ladder, and v2.5.0 is the last release that leaves room for rung two at
+  v2.7.0.
+
+  The tags cohort is the angle family because that is all the tag retirement
+  leaves unwarned: `count`'s entire unit surface is the count units, `ratio`'s
+  is the four logarithmic ratios plus the six linear ones already warning since
+  2.4.3, and those eight are the remainder. [ADR 014] §10 routes them to kinds
+  on unity while routing `count` to the count signature and `ratio` to `Scale`,
+  so each cohort names its own target rather than a shared one. Declaring a
+  pseudo-dimension has warned since the tag was introduced; what was missing was
+  any warning for a caller reaching for a unit that carries one, since the
+  builtin four are declared silently so `import ucon` emits nothing.
+
+  `Dimension.pseudo()`'s message now names all three routes. It previously said
+  only "declare a Kind over the dimensionless dimension", which [ADR 014]
+  superseded for two of the four tags.
+
+  The warning fires at construction for the reason #393 recorded: `ucon.units`
+  injects its units into the module dict at import, so a module `__getattr__`
+  never fires for them. Construction also catches a unit however it was
+  obtained, and catches one hiding as a factor of a product, so `flop/s` warns
+  too.
+
+  Nothing changes behaviourally, and `PendingDeprecationWarning` is silent under
+  Python's default filters. `import ucon` emits nothing.
+
+### Documentation
+
+- **The binary prefix tables list all six members** (#406,
+  `docs/reference/scales-and-prefixes.md`, `docs/reference/api.md`). `exbi`,
+  `pebi` and `tebi` have been in `Scale` since the binary prefixes landed, but
+  both reference tables stopped at `gibi`. The same omission the decimal table
+  carried, so it is corrected in the same place.
+
+
+## [2.4.9] - 2026-12-30
+
+### Added
+
+- **`ActiveContext` carries an aspect forest** (#457, `ucon/system/__init__.py`,
+  `ucon/_bootstrap.py`, `ucon/__init__.py`). The context bundled a
+  `KindLattice` and no forest, so a caller composing a calculation context
+  could scope one of the two peer strata and had to thread the other by hand.
+  ADR 008 makes `Aspect` a peer of `Kind`; the context did not reflect that
+  peerage, because `ActiveContext` arrived at v2.0 and the aspect stratum at
+  v2.2.0, and the field for the sibling was never added alongside. The forest
+  itself was never missing: `ConversionGraph._aspect_forest` has carried it
+  since v2.4.0 and the cache round-trips it, which is why `Number` arithmetic
+  already consults aspects. What was missing was the scoping surface. Now
+  `active().aspects` returns the active `AspectForest`, `active_aspects()`
+  joins the accessor set beside `active_kinds()`, and `use(system,
+  aspects=forest)` scopes a forest for a with-block, inheriting from the
+  enclosing context when unsupplied and restoring on exit, exactly as
+  `formulas`, `kinds` and `strict` already do. Eager initialization defaults the
+  field from the graph the way it already defaults `kinds`, so after
+  `import ucon` the shipped catalog's thirteen aspects are reachable from the
+  context rather than only through the graph.
+
+  `AspectForest` is exported from the top level alongside `Aspect`, since a
+  caller cannot pass `aspects=` without naming the type.
+
+  **The field is declared after `strict` rather than beside `kinds`.** Grouping
+  it with its peer would shift `strict` and break positional construction of
+  `ActiveContext`, which is not an additive change. The ordering is a
+  compatibility constraint and the docstring carries the peerage instead; a
+  test pins it, so a later tidy-up cannot silently reorder the fields.
+
+- **The TOML ontology loaders and the join-policy symbols ship from the top
+  level** (#458, `ucon/__init__.py`). `load_kinds_file`,
+  `parse_kinds_payload`, `load_aspects_file`, `parse_aspects_payload`,
+  `JoinPolicy` and `JoinRefused` are now exported from `ucon` and listed in
+  `ucon.__all__`. All six were reachable only at `ucon.kinds` and
+  `ucon.parsing`, which CLAUDE.md does not treat as the public surface, and the
+  published currency guide instructed readers to import two of them that way.
+  A caller composing a calculation context from loadable ontologies was
+  therefore reaching past the declared API to do the thing the guides describe.
+
+  Nothing moved and nothing was renamed; the submodule paths keep working and
+  resolve to the same objects, which a test pins. Inside `ucon.parsing` the
+  four loaders stay lazy, since their deferral exists to keep `ucon.kinds` and
+  `ucon.aspects` off the `ucon.units` to `ucon.resolver` bootstrap path, and
+  the top-level re-export happens after both are loaded.
+
+  Two guides now print the supported import. `docs/guides/conversion-contexts.md`
+  folds its second import line into the first, and
+  `docs/architecture/kind-of-quantity.md` takes `JoinPolicy` from `ucon`.
+
+  `tests/ucon/test_public_surface.py` is new, and holds the package to its own
+  declaration: every name in `ucon.__all__` resolves, the list has no
+  duplicates, and each of the six loads a fixture or builds a lattice through
+  the top-level name.
+
+### Documentation
+
+- **The finance walkthrough stops teaching a declined architecture and a defect
+  the library refuses** (#461, `docs/guides/domain-walkthroughs/finance.md`).
+  The page had not been revised since v1.x and two of its sections were not
+  stale but wrong. Its central claim was that modelling a denomination as
+  `Dimension.count` silently conflates money with counts, printed as
+  `dollar(100).to(units.each)` returning `<100 ea>` and
+  `dollar(50) + units.each(3)` returning `<53 USD>`. Neither happens in any
+  setup: with the unit adopted and its system active the first raises
+  `ConversionNotFound` and the second `UnitsNotNormalizable`, and without
+  adoption the first raises `UnitDefinitionMismatch` on graph identity. Two rows
+  of the page's comparison table asserted the same two outcomes. The remedy it
+  proposed, a `currency` basis component with `wage_rate` and `price_per_unit`
+  dimensions over it, is the alternative
+  [ADR 014](docs/internal/decisions/014-counting-is-not-measuring.md) declines,
+  so the page also contradicted the currency guide corrected at v2.4.8 (#450,
+  #451).
+
+  The page now teaches the accepted model: a denomination is a label on a count
+  with no base form and no scaling, roles are kinds with join policies, and a
+  rate is an edge in a dated contingent context. It states where the refusal
+  actually comes from today, which is the absent `base_form` rather than a
+  structural denomination guard, and names the v3.0.0 count signature that makes
+  it structural. It records that the basis component was considered and declined
+  along with the reason, rather than dropping the section silently.
+
+  Three further corrections. The six linear ratio units carry a deprecation
+  admonition naming each one's `Scale` target, since every example in two
+  sections has emitted `PendingDeprecationWarning` since v2.4.3 (#393) and the
+  page said nothing; the warning also carries the rendering caveat that a scale
+  on unity is dropped by `UnitProduct` until #407. The wage chain divides by
+  hours rather than by `units.each`, which returned `<40.86538461538461
+  USD/ea²>` and was only correct because the page read `.quantity` off it and
+  discarded the unit. And `Unit(name=..., shorthand=...)` is gone, since `Unit`
+  has no `shorthand` field, along with the `ucon.core` imports and a block that
+  used `Unit` and `Dimension` without importing them.
+
+  All nine Python blocks on the page run as written and print what they claim.
+
+
+## [2.4.8] - 2026-12-29
+
+### Documentation
+
+- **The currency guide declares roles, not denominations** (#450,
+  `docs/guides/conversion-contexts.md`). The published section taught a kind per
+  denomination (`usd` and `eur` under a `money` root, with
+  `default_kind="usd"` on the unit) and presented the re-label on arrival as
+  the feature. That is the degenerate case: the kind of a dollar amount is a
+  role, and filling the slot with the denomination leaves nowhere to say what
+  the money is. The section now declares `holding` and `income` families with
+  the join policies that make them mean something, shows a dated rate
+  re-denominating a reserve balance without touching its role
+  (`<921400.0 EUR [reserve_balance]>`), and shows two balances totalling to
+  their `holding` parent while a balance plus an income refuses. Units declare
+  no `default_kind`. Every block runs as written.
+
+- **Two `[[kinds]]` examples stop making `equivalent_dose` a child of
+  `absorbed_dose`** (#452, `docs/architecture/kind-of-quantity.md`,
+  `docs/guides/migrating-to-v2.md`). The shipped catalog makes both children of
+  `specific_energy`, whose `join_policy` is `refuse`; the published TOML made one
+  the parent of the other, so a reader who copied it got a lattice where
+  `lca(absorbed_dose, equivalent_dose)` returned `(absorbed_dose, LCA)`: an
+  equivalent dose summable with an absorbed dose and reported as one, which is
+  the `Gy`/`Sv` conflation #352 made `==` and `/` refuse. An equivalent dose is
+  not a refinement of an absorbed dose but a second quantity of the same
+  dimension, which is why `radiation_weighting` is a formula and not a cast.
+  Both examples now carry the refusing `specific_energy` parent, and both load
+  from the page as printed.
+
+
+## [2.4.7] - 2026-12-28
+
+### Fixed
+
+- **A contingent-context refusal is no longer laundered into an
+  unlicensed path** (#440, `ucon/conversion.py`). `_admits` declines an
+  edge that would make a path draw on a second dated table, and
+  `_bfs_convert` applied it — but reported the exhausted search as a plain
+  `ConversionNotFound`. `convert()` treats a miss as grounds to retry in
+  product space, where no contingent filtering applies, so the refused
+  path was composed anyway and recorded `license_ = None`: a caller asking
+  `convert_with_license` was told every edge on it was definitional. Two
+  rate tables quoting different currencies against one hub therefore
+  produced a cross-rate neither published, with no date of its own.
+  `_bfs_convert` now raises `ContingentCompositionRefused` on a declined
+  exhaustion, exactly as `_bfs_convert_cross_dimensional` already did; a
+  genuine miss still raises `ConversionNotFound`, so the product-space
+  retry for package-bound composite edges is untouched. Every prior test
+  of the rule crossed dimensions, which is why the same-dimension arm went
+  uncovered; six tests now pin it.
+
+### Documentation
+
+- **A currency worked example on the conversion-contexts guide**
+  (`docs/guides/conversion-contexts.md`). Exchange rates are the case the
+  `contingent` flag was built for, and the guide documented neither. The
+  new section declares denominations on `Dimension.count` with no edges
+  between them, puts the rates in a dated `contingent=True` context with
+  star topology on one base, and shows `default_kind` re-kinding on
+  arrival only where a dated table licensed the edge. `contingent` is now
+  in the API summary table. Native currency units remain tracked by #292;
+  the example uses ordinary user-defined units.
+
+- **A worked money ontology across the strata** (#442,
+  `docs/internal/examples/money-kind-ontology.md`). The KOQ machinery exists so
+  a user can author an ontology whose semantics the type system then enforces,
+  and the tracked examples had no instance of one being authored. Money is the
+  sharpest case, because three distinctions all get called "a dollar amount" and
+  only one of them is a kind: the denomination belongs to the dimension stratum
+  (a count label, ADR 014), the form — currency, commodity, deposit — to the
+  aspect stratum (ADR 008), and the role — income, holding, liability — to the
+  kind lattice. The example authors the role tree with its join policies, the
+  form family beside it, and shows addition, claims, a dated FX conversion and
+  formula-derived rates each deferring to those trees: a `reserve_balance`
+  arrives in euros still kinded `reserve_balance`, because the rate table knows
+  the price of a dollar and nothing about what the money is. Licensing supplies
+  provenance; the lattice supplies semantics. It also measures why form cannot
+  live in the kind tree — folding it in either makes adjusted gross income
+  unrepresentable or destroys its identity on aggregation — and records that
+  composed kinds are declared rather than derived until ADR 013 §4 lands at
+  v3.2.0. Asserts shipped behavior only; no change to `ucon/`.
+
+- **The published MCP pages catch up to ucon-tools** (#446,
+  `docs/external/ucon-tools`). The submodule those pages are rendered from was
+  pinned 17 commits back, at `f213a34`, two ucon-tools minors behind: the
+  published guide documented a server singleton that upstream has since
+  replaced, where `build_server` is now the supported embedding entry point and
+  `create_server` gives each server its own runtime. That is the new
+  `embedding.md` page, which joins the `MCP Server` nav block, since a page
+  absent from the nav is built but unreachable. The tool reference gains 114
+  lines it was missing: `kind` and `aspects` on the `compute` and
+  `validate_result` wire surfaces, the kind-folding rules with their
+  `join_refused` and `disjoint_kinds` errors, aspect-only validation judging
+  each axis independently, and namespaced aspect vocabularies. No change to
+  `ucon/`.
+
+
+## [2.4.6] - 2026-12-27
+
+### Added
 
 - **`make benchmark-regression` — a ucon-against-ucon harness** (#428,
   `benchmarks/regression.py`). The third of three: `array_operations.py`

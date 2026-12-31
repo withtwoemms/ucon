@@ -9,10 +9,11 @@ test_active_context
 Tests for the :class:`ActiveContext` substrate.
 
 ``ActiveContext`` is a frozen dataclass that bundles a ``UnitSystem`` with
-the active :class:`FormulaRegistry`, :class:`KindLattice`, and a ``strict``
-flag.  It is the payload carried by the ``ucon._active`` ContextVar.  The
+the active :class:`FormulaRegistry`, :class:`KindLattice`,
+:class:`AspectForest`, and a ``strict`` flag.  It is the payload carried by the ``ucon._active`` ContextVar.  The
 typed accessors ``active``, ``active_system``, ``active_formulas``,
-``active_kinds``, and ``active_strict`` are the only sanctioned read paths;
+``active_kinds``, ``active_aspects``, and ``active_strict`` are the only
+sanctioned read paths;
 the extended :func:`use` ``contextmanager`` writes the payload and inherits
 unset fields from the enclosing context.
 """
@@ -25,10 +26,12 @@ import unittest
 import ucon
 from ucon import (
     ActiveContext,
+    AspectForest,
     FormulaRegistry,
     KindLattice,
     UnitSystem,
     active,
+    active_aspects,
     active_formulas,
     active_kinds,
     active_strict,
@@ -63,6 +66,26 @@ class TestActiveContextType(unittest.TestCase):
         ctx = active()
         self.assertTrue(ctx.strict)
 
+    def test_aspects_field_is_aspect_forest(self):
+        ctx = active()
+        self.assertIsInstance(ctx.aspects, AspectForest)
+
+    def test_aspects_field_carries_the_shipped_catalog(self):
+        # The forest has always been on the conversion graph; the context
+        # field makes it reachable without going through the graph.
+        names = {aspect.name for aspect in active().aspects}
+        self.assertIn("pressure_role", names)
+        self.assertIn("body_weight_basis", names)
+
+    def test_aspects_declared_last_so_positional_construction_survives(self):
+        # ``aspects`` is the peer of ``kinds`` and is nonetheless declared
+        # after ``strict``: inserting it beside ``kinds`` would shift
+        # ``strict`` for positional callers. This pins that ordering.
+        ctx = active()
+        positional = ActiveContext(ctx.system, ctx.formulas, ctx.kinds, False)
+        self.assertFalse(positional.strict)
+        self.assertEqual(len(list(positional.aspects)), 0)
+
     def test_active_context_is_frozen(self):
         ctx = active()
         with self.assertRaises(dataclasses.FrozenInstanceError):
@@ -81,6 +104,9 @@ class TestTypedAccessors(unittest.TestCase):
     def test_active_kinds_returns_kinds_field(self):
         self.assertIs(active_kinds(), active().kinds)
 
+    def test_active_aspects_returns_aspects_field(self):
+        self.assertIs(active_aspects(), active().aspects)
+
     def test_active_strict_returns_strict_field(self):
         self.assertEqual(active_strict(), active().strict)
 
@@ -89,6 +115,7 @@ class TestTypedAccessors(unittest.TestCase):
         self.assertIs(ucon.active_system(), ucon.active().system)
         self.assertIs(ucon.active_formulas(), ucon.active().formulas)
         self.assertIs(ucon.active_kinds(), ucon.active().kinds)
+        self.assertIs(ucon.active_aspects(), ucon.active().aspects)
         self.assertEqual(ucon.active_strict(), ucon.active().strict)
 
 
@@ -117,6 +144,7 @@ class TestUseSetsContext(unittest.TestCase):
             # inherit them from the enclosing context.
             self.assertIs(inner.formulas, outer.formulas)
             self.assertIs(inner.kinds, outer.kinds)
+            self.assertIs(inner.aspects, outer.aspects)
             self.assertEqual(inner.strict, outer.strict)
 
     def test_use_can_override_formulas(self):
@@ -131,6 +159,12 @@ class TestUseSetsContext(unittest.TestCase):
             self.assertIs(active().kinds, custom_kinds)
             self.assertIs(active_kinds(), custom_kinds)
 
+    def test_use_can_override_aspects(self):
+        custom_aspects = AspectForest()
+        with use(active().system, aspects=custom_aspects):
+            self.assertIs(active().aspects, custom_aspects)
+            self.assertIs(active_aspects(), custom_aspects)
+
     def test_use_can_override_strict(self):
         with use(active().system, strict=False):
             self.assertFalse(active().strict)
@@ -140,12 +174,20 @@ class TestUseSetsContext(unittest.TestCase):
         sys_outer = active().system
         f = FormulaRegistry()
         k = KindLattice()
-        with use(sys_outer, formulas=f, kinds=k, strict=False):
+        a = AspectForest()
+        with use(sys_outer, formulas=f, kinds=k, strict=False, aspects=a):
             ctx = active()
             self.assertIs(ctx.system, sys_outer)
             self.assertIs(ctx.formulas, f)
             self.assertIs(ctx.kinds, k)
+            self.assertIs(ctx.aspects, a)
             self.assertFalse(ctx.strict)
+
+    def test_use_restores_outer_aspects_on_exit(self):
+        before = active().aspects
+        with use(active().system, aspects=AspectForest()):
+            self.assertIsNot(active().aspects, before)
+        self.assertIs(active().aspects, before)
 
     def test_use_restores_outer_context_on_exit(self):
         before = active()
@@ -165,6 +207,20 @@ class TestNestedUseInheritance(unittest.TestCase):
                 # Inner did not specify formulas; should still see outer's.
                 self.assertIs(active().formulas, custom_formulas)
                 self.assertFalse(active().strict)
+
+    def test_inner_inherits_outer_aspects_when_not_specified(self):
+        outer_aspects = AspectForest()
+        with use(active().system, aspects=outer_aspects):
+            with use(active().system):
+                self.assertIs(active().aspects, outer_aspects)
+
+    def test_inner_overrides_outer_aspects(self):
+        outer_aspects = AspectForest()
+        inner_aspects = AspectForest()
+        with use(active().system, aspects=outer_aspects):
+            with use(active().system, aspects=inner_aspects):
+                self.assertIs(active().aspects, inner_aspects)
+            self.assertIs(active().aspects, outer_aspects)
 
     def test_inner_overrides_outer_kinds(self):
         outer_kinds = KindLattice()

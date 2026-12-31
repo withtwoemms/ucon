@@ -226,13 +226,19 @@ Kind lattices can be authored in TOML and loaded via `load_package()` or
 
 ```toml
 [[kinds]]
+name = "specific_energy"
+dimension = "specific_energy"
+join_policy = "refuse"
+
+[[kinds]]
 name = "absorbed_dose"
 dimension = "specific_energy"
+parent = "specific_energy"
 
 [[kinds]]
 name = "equivalent_dose"
 dimension = "specific_energy"
-parent = "absorbed_dose"
+parent = "specific_energy"
 ```
 
 ---

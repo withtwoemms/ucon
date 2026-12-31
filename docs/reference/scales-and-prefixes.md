@@ -6,10 +6,17 @@ SI decimal and binary prefixes for unit scaling.
 
 ## SI Decimal Prefixes
 
-Standard metric prefixes from peta (10^15) to femto (10^-15).
+All 25 conventional metric prefixes, from quetta (10^30) to quecto (10^-30).
+Factors beyond the peta/femto range are given in scientific notation rather
+than written out.
 
 | Name | Prefix | Factor | Power |
 |------|--------|--------|-------|
+| quetta | Q | 1e30 | 10^30 |
+| ronna | R | 1e27 | 10^27 |
+| yotta | Y | 1e24 | 10^24 |
+| zetta | Z | 1e21 | 10^21 |
+| exa | E | 1e18 | 10^18 |
 | peta | P | 1,000,000,000,000,000 | 10^15 |
 | tera | T | 1,000,000,000,000 | 10^12 |
 | giga | G | 1,000,000,000 | 10^9 |
@@ -25,6 +32,11 @@ Standard metric prefixes from peta (10^15) to femto (10^-15).
 | nano | n | 0.000000001 | 10^-9 |
 | pico | p | 0.000000000001 | 10^-12 |
 | femto | f | 0.000000000000001 | 10^-15 |
+| atto | a | 1e-18 | 10^-18 |
+| zepto | z | 1e-21 | 10^-21 |
+| yocto | y | 1e-24 | 10^-24 |
+| ronto | r | 1e-27 | 10^-27 |
+| quecto | q | 1e-30 | 10^-30 |
 
 ---
 
@@ -34,6 +46,9 @@ For information units (bits, bytes). These use powers of 2.
 
 | Name | Prefix | Factor | Power |
 |------|--------|--------|-------|
+| exbi | Ei | 1,152,921,504,606,846,976 | 2^60 |
+| pebi | Pi | 1,125,899,906,842,624 | 2^50 |
+| tebi | Ti | 1,099,511,627,776 | 2^40 |
 | gibi | Gi | 1,073,741,824 | 2^30 |
 | mebi | Mi | 1,048,576 | 2^20 |
 | kibi | Ki | 1,024 | 2^10 |
@@ -110,6 +125,35 @@ mg = Scale.milli * units.gram
 # Scales in expressions
 mg_per_kg = mg / (Scale.kilo * units.gram)  # mg/kg
 ```
+
+---
+
+## When a Symbol Is Also a Prefix
+
+The parser prefers a prefix-plus-unit reading, which is what makes `kg` a
+kilo-gram rather than the kilogram unit. A handful of catalog symbols would
+otherwise be claimed by that reading, so the named unit wins instead:
+
+| Input | Resolves to | Not |
+|-------|-------------|-----|
+| `ft` | foot | femto-tonne |
+| `min` | minute | milli-inch |
+| `Eh` | hartree | exa-hour |
+| `ah` | ampere-hour | atto-hour |
+| `asb` | apostilb | atto-stilb |
+| `at` | technical atmosphere | atto-tonne |
+| `au` | astronomical unit | atto-dalton |
+| `qt` | quart | quecto-tonne |
+| `rd` | rod | ronto-day |
+| `yd` | yard | yocto-day |
+
+The scaled reading is still available by naming the prefix in full, as in
+`Scale.yocto * units.day`. Note that such a quantity renders with the same
+shorthand as the unit that claimed it, so `Scale.yocto * units.day` prints as
+`yd` and parsing that string back gives the yard. This is how `ft` has behaved
+for femto-tonne since before these prefixes existed: a one or two character
+shorthand cannot distinguish the two readings, and the parser resolves the
+ambiguity in favour of the named unit.
 
 ---
 

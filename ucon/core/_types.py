@@ -74,9 +74,10 @@ from ucon.kinds.types import JoinPolicy, Kind
 _UNITY_NAMES = frozenset({"", "one"})
 
 #: Linear ratio units that [ADR 013] retires in favour of a ``Scale`` on the
-#: unity unit, paired with the scale that replaces each. Rung one of the
-#: deprecation ladder (#393) warns here; rung two raises it to
-#: ``DeprecationWarning``; removal is 3.0.0.
+#: unity unit, paired with the scale that replaces each. Rung one warned here
+#: from v2.4.3 (#393); rung two raised the class to ``DeprecationWarning`` at
+#: v2.5.0 (#404), which is the first rung a caller sees under Python's default
+#: filters. Removal is 3.0.0.
 #:
 #: ``basis_point``'s replacement became expressible only in 2.4.2 (#390) --
 #: before exact ``Scale`` powers, 10**-4 had no representation at all.
@@ -97,6 +98,98 @@ _DEPRECATED_RATIO_UNITS = (
 _DEPRECATED_RATIO_NAMES = frozenset(name for name, _ in _DEPRECATED_RATIO_UNITS)
 
 
+#: The three cohorts v2.4.3's rung one deliberately excluded, entering the
+#: ladder at v2.5.0 (#405). Rung two is v2.7.0; removal is 3.0.0. Each row
+#: pairs the unit names with the sentence the warning uses for them, because
+#: these targets differ per cohort where the ratio units' differ per unit.
+#:
+#: The tags cohort is the angle family alone. Once ``_DEPRECATED_RATIO_UNITS``
+#: and the other two rows are counted, those eight are the only units in the
+#: catalog still carrying a builtin pseudo-dimension tag, so they are the
+#: whole of what the tag retirement leaves unwarned. [ADR 014] §10 routes them
+#: to kinds on unity while routing ``count`` to the count signature and
+#: ``ratio`` to ``Scale``, which is why the count units carry their own row
+#: rather than sharing this one.
+#:
+#: Tuples rather than a dict, as with the ratio table: the module holds no
+#: mutable state, and three rows make the cold-path scan free.
+_RUNG_ONE_COHORTS = (
+    (
+        ("bel", "decibel", "neper", "nines"),
+        "Use the logarithmic chart instead: these carry a ratio scale rather "
+        "than a level, so the transform belongs to the chart stratum. "
+        "See docs/internal/decisions/013-the-vector-is-the-only-carrier.md.",
+    ),
+    (
+        ("each", "flop", "op", "instruction", "cycle", "request", "event"),
+        "Use a count label instead: the count part of the dimension pair "
+        "carries the countable, so the count signature replaces the tag. "
+        "See docs/internal/decisions/014-counting-is-not-measuring.md.",
+    ),
+    (
+        (
+            "radian",
+            "degree",
+            "gradian",
+            "turn",
+            "arcminute",
+            "arcsecond",
+            "steradian",
+            "square_degree",
+        ),
+        "Declare a Kind over the dimensionless dimension instead: the angle "
+        "family becomes kinds on unity when the pseudo-dimension tags retire. "
+        "See docs/internal/decisions/014-counting-is-not-measuring.md.",
+    ),
+)
+
+#: Membership test for the hot path, mirroring ``_DEPRECATED_RATIO_NAMES``.
+_RUNG_ONE_NAMES = frozenset(name for names, _ in _RUNG_ONE_COHORTS for name in names)
+
+
+def _units_in(unit, names: frozenset) -> tuple:
+    """Names drawn from ``names`` that ``unit`` carries.
+
+    Covers both a bare :class:`Unit` and a :class:`UnitProduct`, so a
+    retiring unit is caught whether it arrives alone or as a factor of a
+    product. Attribute access is duck-typed because this runs before
+    ``UnitProduct`` is defined.
+    """
+    if getattr(unit, "name", None) in names:
+        return (unit.name,)
+    factors = getattr(unit, "factors", None)
+    if not factors:
+        return ()
+    found = []
+    for factor in factors:
+        name = getattr(getattr(factor, "unit", factor), "name", None)
+        if name in names:
+            found.append(name)
+    return tuple(found)
+
+
+def _warn_rung_one_units(unit) -> None:
+    """Emit rung one for every cohort unit ``unit`` carries (#405).
+
+    Fires at :class:`Number` construction for the same reason the ratio
+    rung does: ``ucon.units`` injects its units into the module dict at
+    import, so a module ``__getattr__`` would never fire for them. The
+    builtin tagged dimensions stay silent at declaration so ``import
+    ucon`` emits nothing, which leaves construction as the only place a
+    caller reaching for one can be told.
+    """
+    names = _units_in(unit, _RUNG_ONE_NAMES)
+    if not names:
+        return
+    for name in names:
+        guidance = next(sentence for cohort, sentence in _RUNG_ONE_COHORTS if name in cohort)
+        warnings.warn(
+            f"{name!r} as a unit is deprecated and will be removed in ucon 3.0.0. {guidance}",
+            PendingDeprecationWarning,
+            stacklevel=4,
+        )
+
+
 def _deprecated_ratio_units_in(unit) -> tuple:
     """Names of retiring ratio units carried by ``unit``.
 
@@ -105,27 +198,23 @@ def _deprecated_ratio_units_in(unit) -> tuple:
     ``kg*%``. Attribute access is duck-typed because this runs before
     ``UnitProduct`` is defined.
     """
-    if getattr(unit, "name", None) in _DEPRECATED_RATIO_NAMES:
-        return (unit.name,)
-    factors = getattr(unit, "factors", None)
-    if not factors:
-        return ()
-    found = []
-    for factor in factors:
-        name = getattr(getattr(factor, "unit", factor), "name", None)
-        if name in _DEPRECATED_RATIO_NAMES:
-            found.append(name)
-    return tuple(found)
+    return _units_in(unit, _DEPRECATED_RATIO_NAMES)
 
 
 def _warn_deprecated_ratio_units(unit) -> None:
-    """Emit rung one for every retiring ratio unit ``unit`` carries.
+    """Emit rung two for every retiring ratio unit ``unit`` carries (#404).
 
     Warns at :class:`Number` construction rather than on attribute access:
     ``ucon.units`` injects its units into the module dict at import, so a
     module ``__getattr__`` would never fire for them. Construction also
     catches a unit however it was obtained -- attribute, alias or parsed
     string.
+
+    ``DeprecationWarning`` rather than ``PendingDeprecationWarning`` since
+    v2.5.0. This cohort entered the ladder at v2.4.3, so the warning window
+    the policy asks for is open, and this is the rung callers actually see:
+    Python's default filters show ``DeprecationWarning`` in ``__main__``
+    while keeping ``PendingDeprecationWarning`` silent everywhere.
     """
     names = _deprecated_ratio_units_in(unit)
     if not names:
@@ -137,7 +226,7 @@ def _warn_deprecated_ratio_units(unit) -> None:
             f"3.0.0. Use a Scale on the unity unit instead: "
             f"UnitFactor(units.one, {replacements[name]}). "
             f"See docs/internal/decisions/013-the-vector-is-the-only-carrier.md.",
-            PendingDeprecationWarning,
+            DeprecationWarning,
             stacklevel=4,
         )
 
@@ -324,6 +413,11 @@ class Scale(Enum):
     kibi = _ScaleDescriptor(Exponent(2, 10), "Ki", "kibi")
 
     # Decimal
+    quetta = _ScaleDescriptor(Exponent(10, 30), "Q", "quetta")
+    ronna = _ScaleDescriptor(Exponent(10, 27), "R", "ronna")
+    yotta = _ScaleDescriptor(Exponent(10, 24), "Y", "yotta")
+    zetta = _ScaleDescriptor(Exponent(10, 21), "Z", "zetta")
+    exa = _ScaleDescriptor(Exponent(10, 18), "E", "exa")
     peta = _ScaleDescriptor(Exponent(10, 15), "P", "peta")
     tera = _ScaleDescriptor(Exponent(10, 12), "T", "tera")
     giga = _ScaleDescriptor(Exponent(10, 9), "G", "giga")
@@ -339,6 +433,11 @@ class Scale(Enum):
     nano = _ScaleDescriptor(Exponent(10, -9), "n", "nano")
     pico = _ScaleDescriptor(Exponent(10, -12), "p", "pico")
     femto = _ScaleDescriptor(Exponent(10, -15), "f", "femto")
+    atto = _ScaleDescriptor(Exponent(10, -18), "a", "atto")
+    zepto = _ScaleDescriptor(Exponent(10, -21), "z", "zepto")
+    yocto = _ScaleDescriptor(Exponent(10, -24), "y", "yocto")
+    ronto = _ScaleDescriptor(Exponent(10, -27), "r", "ronto")
+    quecto = _ScaleDescriptor(Exponent(10, -30), "q", "quecto")
 
     # ---------- Exact construction (#390) ----------
     #
@@ -440,8 +539,16 @@ class Scale(Enum):
         """
         Return a map from evaluated numeric value → Scale name.
         Cached after first access.
+
+        The key is the evaluated value itself. ``round(value, 15)`` rounds to
+        fifteen *decimal places*, not fifteen significant figures, so it is
+        the identity on every prefix down to ``femto`` and collapses
+        ``atto`` through ``quecto`` onto ``0.0``: five members sharing one
+        key, of which the dict would keep one. Exact powers of ten are
+        already exact floats, so there is no float noise for a rounding step
+        to absorb.
         """
-        return {round(s.value.exponent.evaluated, 15): s.name for s in Scale}
+        return {s.value.exponent.evaluated: s.name for s in Scale}
 
     @classmethod
     def nearest(cls, value: float, include_binary: bool = False, undershoot_bias: float = 0.75) -> "Scale":
@@ -2026,6 +2133,8 @@ class Number:
         # Rung one of the linear-ratio retirement (#393). Placed after the
         # unit is settled so the default empty product is not inspected.
         _warn_deprecated_ratio_units(self.unit)
+        # Rung one for the cohorts v2.4.3 held out (#405).
+        _warn_rung_one_units(self.unit)
         if self.kind is None:
             # A unit may declare the kind it measures by default; an
             # explicit kind= (handled by the guard above) always wins.

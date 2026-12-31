@@ -40,6 +40,7 @@ help:
 	@echo "  ${CYAN}coverage${RESET}      - Generate coverage report"
 	@echo "  ${CYAN}build${RESET}         - Build source and wheel distributions"
 	@echo "  ${CYAN}docs${RESET}          - Build documentation (output in site/)"
+	@echo "  ${CYAN}docs-check${RESET}    - Build documentation with --strict (CI parity)"
 	@echo "  ${CYAN}docs-serve${RESET}    - Start documentation dev server"
 	@echo "  ${CYAN}venv${RESET}          - Create virtual environment"
 	@echo "  ${CYAN}clean${RESET}         - Remove build artifacts and caches"
@@ -166,6 +167,12 @@ docs: ${DOCS_DEPS_INSTALLED}
 	@echo "${GREEN}Building documentation...${RESET}"
 	@UV_PROJECT_ENVIRONMENT=${UV_VENV} uv run --python ${PYTHON} mkdocs build
 	@echo "${CYAN}Documentation at site/${RESET}"
+
+.PHONY: docs-check
+docs-check: ${DOCS_DEPS_INSTALLED}
+	@echo "${GREEN}Building documentation (strict)...${RESET}"
+	@UV_PROJECT_ENVIRONMENT=${UV_VENV} uv run --python ${PYTHON} mkdocs build --strict
+	@echo "${CYAN}Documentation builds clean.${RESET}"
 
 .PHONY: docs-serve
 docs-serve: ${DOCS_DEPS_INSTALLED}

@@ -101,7 +101,27 @@ _VERBATIM_TRIGGER_CHARS = frozenset('()')
 
 # Priority aliases that must match exactly before prefix decomposition.
 # Prevents ambiguous parses like "min" -> milli-inch instead of minute.
-_PRIORITY_ALIASES: set = {'min', 'ft', 'ft_lb', 'ft_lbf'}
+#
+# The eight after the first row were claimed by the ten prefixes #406 named:
+# each is a catalog symbol that would otherwise decompose as a new prefix plus
+# a scalable unit, so 'yd' would be yocto-day rather than yard, 'au' would be
+# atto-dalton rather than astronomical unit, 'qt' quecto-tonne rather than
+# quart. The
+# named unit wins, on the precedent 'ft' already sets against femto-tonne.
+_PRIORITY_ALIASES: set = {
+    'min',
+    'ft',
+    'ft_lb',
+    'ft_lbf',
+    'Eh',  # hartree, not exa-hour
+    'ah',  # ampere_hour, not atto-hour
+    'asb',  # apostilb, not atto-stilb
+    'at',  # technical_atmosphere, not atto-tonne
+    'au',  # astronomical_unit, not atto-dalton
+    'qt',  # quart, not quecto-tonne
+    'rd',  # rod, not ronto-day
+    'yd',  # yard, not yocto-day
+}
 
 # Priority scaled aliases that map to a specific (unit, scale) tuple.
 # Used for medical conventions like "mcg" -> (gram, Scale.micro).
