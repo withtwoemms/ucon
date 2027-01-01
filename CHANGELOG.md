@@ -215,6 +215,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   both reference tables stopped at `gibi`. The same omission the decimal table
   carried, so it is corrected in the same place.
 
+- **The prefix-collision section states the rule #467 installed** (#469,
+  `docs/reference/scales-and-prefixes.md`). The section described the
+  precedence #467 inverted: it opened by saying the parser prefers a
+  prefix-plus-unit reading and offered `kg` as kilo-gram, where `kg` now
+  resolves to the kilogram unit, and it presented its table as the handful of
+  symbols rescued from decomposition, which is what the retired
+  `_PRIORITY_ALIASES` was. Rewritten to the rule as shipped: a declared
+  spelling resolves to the unit declaring it, decomposition is the fallback for
+  spellings the catalog does not claim, and `kg` against `km` is the contrast
+  that shows it. The table gains `cd`, `pt`, `kt` and `nmi`, the four
+  documented here that the hand-maintained set never covered, and is marked
+  illustrative rather than a register.
+
 
 ## [2.4.9] - 2026-12-30
 

@@ -130,14 +130,28 @@ mg_per_kg = mg / (Scale.kilo * units.gram)  # mg/kg
 
 ## When a Symbol Is Also a Prefix
 
-The parser prefers a prefix-plus-unit reading, which is what makes `kg` a
-kilo-gram rather than the kilogram unit. A handful of catalog symbols would
-otherwise be claimed by that reading, so the named unit wins instead:
+A spelling the catalog declares resolves to the unit that declares it. Prefix
+decomposition is the fallback, for spellings the catalog does not claim. So
+`kg` is the kilogram, because `kilogram` declares that alias, while `km`
+decomposes to kilo-meter, because nothing declares `km`:
+
+```python
+parse_unit("kg")   # <Unit kg>          the kilogram unit
+parse_unit("km")   # <UnitProduct km>   kilo · meter
+```
+
+Both name the same quantity either way. What the rule settles is the cases
+where the two readings disagree, which is every catalog symbol that happens to
+begin with a prefix letter:
 
 | Input | Resolves to | Not |
 |-------|-------------|-----|
 | `ft` | foot | femto-tonne |
 | `min` | minute | milli-inch |
+| `cd` | candela | centi-day |
+| `pt` | pint | pico-tonne |
+| `kt` | knot | kilo-tonne |
+| `nmi` | nautical mile | nano-mile |
 | `Eh` | hartree | exa-hour |
 | `ah` | ampere-hour | atto-hour |
 | `asb` | apostilb | atto-stilb |
@@ -147,13 +161,19 @@ otherwise be claimed by that reading, so the named unit wins instead:
 | `rd` | rod | ronto-day |
 | `yd` | yard | yocto-day |
 
-The scaled reading is still available by naming the prefix in full, as in
-`Scale.yocto * units.day`. Note that such a quantity renders with the same
-shorthand as the unit that claimed it, so `Scale.yocto * units.day` prints as
-`yd` and parsing that string back gives the yard. This is how `ft` has behaved
-for femto-tonne since before these prefixes existed: a one or two character
-shorthand cannot distinguish the two readings, and the parser resolves the
-ambiguity in favour of the named unit.
+This table is illustrative, not a register. Until v2.5.0 the protection was a
+hand-maintained set in the resolver, and a symbol was only safe once somebody
+had noticed it: `ft`, `min` and `yd` were in the set, while `cd`, `pt`, `kt`
+and `nmi` were not, and resolved to the quantity in the right-hand column
+(#467). Declaration in the catalog is now the whole of the protection, so a
+newly declared alias is covered the day it is declared.
+
+The scaled reading remains available by naming the prefix in full, as in
+`Scale.yocto * units.day`. Such a quantity renders with the same shorthand as
+the unit that claimed it, so `Scale.yocto * units.day` prints as `yd` and
+parsing that string back gives the yard. A one or two character shorthand
+cannot distinguish the two readings, and the parser resolves the ambiguity in
+favour of the declared unit.
 
 ---
 
