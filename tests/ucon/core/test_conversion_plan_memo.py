@@ -215,6 +215,31 @@ class TestAddingAnEdgeClearsThePlan(unittest.TestCase):
 
         self.assertEqual(n.to(beta, graph=graph).quantity, 3.0)
 
+    def test_every_cache_field_on_the_graph_is_cleared(self):
+        """The guard that keeps a fifth cache from being forgotten.
+
+        ``add_edge`` clears four dicts by name. Nothing makes that list
+        grow when a field is added, so this test derives the list from
+        the dataclass instead: a new ``*_cache`` field that ``add_edge``
+        does not clear fails here rather than going stale in service.
+        """
+        graph, alpha, beta = self._two_unit_graph()
+        Number(1.0, alpha).to(beta, graph=graph)
+        graph.scale_class(alpha)
+
+        names = [f.name for f in dataclasses.fields(graph)
+                 if f.name.endswith("_cache")]
+        self.assertEqual(len(names), 4, names)
+
+        populated = [n for n in names if len(getattr(graph, n)) > 0]
+        self.assertEqual(sorted(populated), sorted(names), "a cache went unexercised")
+
+        graph.add_edge(src=alpha, dst=beta, map=LinearMap(3.0), overwrite=True)
+
+        still_held = {n: dict(getattr(graph, n)) for n in names
+                      if len(getattr(graph, n)) > 0}
+        self.assertEqual(still_held, {})
+
 
 class TestThePlanIsPerGraph(unittest.TestCase):
     """Graph identity is the memo's address, so nothing is shared."""
@@ -275,6 +300,32 @@ class TestThePerCallArgumentsStayOutOfThePlan(unittest.TestCase):
         measured = Number(1.0, meter, uncertainty=0.1).to(foot, graph=graph)
         self.assertIsNotNone(measured.uncertainty)
         self.assertAlmostEqual(measured.uncertainty, 0.328084, places=5)
+
+    def test_the_scale_only_path_still_ignores_factor_uncertainty(self):
+        """The one corner the unified apply could have changed silently.
+
+        ``Number.to`` used to build its result three times over, once per
+        exit path, and the scale-only copy ignored
+        ``propagate_factor_uncertainty`` while the other two honoured it.
+        A ``fold_scale`` ratio is exact and carries no factor uncertainty
+        to propagate, so that was right, but nothing pinned it and the
+        rewrite merged the three tails into one.
+        """
+        s = ucon.active_system()
+        graph = s.conversion_graph.copy()
+        meter = s.units["meter"]
+        km = s.resolve_unit("km")
+
+        bare = Number(100.0, meter).to(km, graph=graph,
+                                       propagate_factor_uncertainty=True)
+        self.assertIsNone(bare.uncertainty)
+
+        for propagate in (False, True):
+            with self.subTest(propagate_factor_uncertainty=propagate):
+                out = Number(100.0, meter, uncertainty=0.5).to(
+                    km, graph=graph, propagate_factor_uncertainty=propagate)
+                self.assertEqual(out.quantity, 0.1)
+                self.assertEqual(out.uncertainty, 0.0005)
 
     def test_a_scale_only_conversion_repeats(self):
         s = ucon.active_system()
