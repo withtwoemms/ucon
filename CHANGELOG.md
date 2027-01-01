@@ -41,10 +41,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `r`, `q`, `E`, `Y`, `Z`, `R` and `Q` put eight existing symbols within
   reach of it: `yd` would have read as yocto-day rather than yard, `au` as
   atto-dalton rather than astronomical unit, and likewise `Eh`, `ah`, `asb`,
-  `at`, `qt` and `rd`. They join `_PRIORITY_ALIASES`, where `ft` has stood
-  against femto-tonne since before this release. A test derives the set from
-  the catalog and asserts it is exactly those eight, so a later unit whose
-  symbol starts with one of the ten cannot slip past.
+  `at`, `qt` and `rd`. They joined `_PRIORITY_ALIASES`, where `ft` had stood
+  against femto-tonne since before this release — a set #467 (Fixed, below)
+  retires within this same release window: the eight stand protected as what
+  they always were, declared aliases, which now win outright. A test derives
+  the shadowed set from the catalog and asserts it is exactly those eight, so
+  a later unit whose symbol starts with one of the ten cannot slip past.
 
   **`Scale.by_value()` stopped collapsing its keys.** It rounded to fifteen
   *decimal places*, which is the identity on every prefix down to `femto`
@@ -122,6 +124,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   Nothing changes behaviourally, and `PendingDeprecationWarning` is silent under
   Python's default filters. `import ucon` emits nothing.
+
+### Fixed
+
+- **Declared names resolve ahead of prefix decomposition** (#467,
+  `ucon/resolver.py`, `ucon/comprehensive.ucon.toml`). `_lookup_factor`
+  attempted decomposition before direct lookup, so any declared alias that
+  also read as prefix-plus-unit was unreachable by parsing: the catalog
+  claimed the spelling and the resolver gave it to code anyway. Twenty
+  defects, every one invisible until looked for. Seventeen aliases resolved
+  to the wrong quantity — `cd` reached centi-day rather than the candela,
+  `pt` pico-tonne rather than the pint, `kt` kilo-tonne rather than the
+  knot, and `nmi` nano-mile rather than the nautical mile, the cruelest of
+  the set: same dimension, so nothing refused, and every value off by a
+  factor of 8.7×10⁻¹⁰. Three operator-bearing aliases (`J/m2`, `m/s2`,
+  `m2/s`) could not parse at all, dying in tokenisation before lookup was
+  attempted.
+
+  The rule is now: a spelling the catalog declares belongs to the catalog,
+  and decomposition serves the spellings nobody claims. `km`, `mL`, `GB`,
+  `mcg` and `fT` decompose exactly as before. Three placements carry it.
+
+  **Case-sensitive direct lookup moved ahead of the prefix loop; the
+  case-insensitive fallback did not.** It stays behind decomposition, so a
+  case variant of a declared alias (`fT`, femto-tesla) cannot hijack a
+  prefixed reading by matching `ft`.
+
+  **The grammar keeps precedence where it succeeds, with a whole-string
+  fallback where it fails.** A compositional reading built from declared
+  factors is equivalent, so composites still parse structurally; a grammar
+  failure now falls back to a whole-string case-sensitive lookup, which is
+  what makes the operator-bearing aliases reachable. One exception is
+  dimensional rather than cosmetic: a declared exponent-bearing symbol
+  (`deg²`, the square degree) wins over its split reading, because degree²
+  is angle² and not solid angle under the tag-isolated pseudo-dimensions.
+
+  **`_PRIORITY_ALIASES` is retired.** It was the hand-maintained shadow of
+  exactly this rule, rescuing `min`, `ft` and `yd` one noticed collision at
+  a time while the seventeen unnoticed ones resolved wrong. The one member
+  whose only protection it was, `ah`, is now declared as an alias of
+  `ampere_hour` in the catalog, where claims live.
+
+  Two observable consequences. `parse_unit("kg")` returns the kilogram unit
+  rather than kilo-gram — the same quantity in its declared shape, which
+  moves the fold-scale bookkeeping of chained dosages (`1 mg/kg` still
+  equals 1×10⁻⁶, pinned at the value level). And the spelling `nmi` now
+  names the nautical mile; the nano-mile remains reachable by structure,
+  never by parsing its colliding rendering, per #395's discipline.
+
+  `tests/ucon/parsing/test_alias_integrity.py` pins the invariant that
+  would have caught all twenty: every declared alias resolves, and
+  `1 <alias>` equals `1 <unit>`.
 
 ### Documentation
 
