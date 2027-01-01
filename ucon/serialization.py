@@ -17,6 +17,7 @@ Exports ``to_toml()`` and ``from_toml()`` which handle:
 
 Format version: 1.5
 """
+
 from __future__ import annotations
 
 import re
@@ -76,6 +77,7 @@ FORMAT_VERSION = "1.5"
 
 class GraphLoadError(Exception):
     """Raised when a TOML graph file cannot be loaded or validated."""
+
     pass
 
 
@@ -84,9 +86,7 @@ def _require(spec: dict, key: str, section: str) -> object:
     try:
         return spec[key]
     except KeyError:
-        raise GraphLoadError(
-            f"Missing required key '{key}' in [{section}]"
-        ) from None
+        raise GraphLoadError(f"Missing required key '{key}' in [{section}]") from None
 
 
 def _check_format_version(doc: dict) -> None:
@@ -103,19 +103,14 @@ def _check_format_version(doc: dict) -> None:
         return  # backward compat with old files
     parts = str(raw).split(".")
     if len(parts) < 2:
-        raise GraphLoadError(
-            f"Malformed format_version: '{raw}' (expected 'major.minor')"
-        )
+        raise GraphLoadError(f"Malformed format_version: '{raw}' (expected 'major.minor')")
     try:
         file_major, file_minor = int(parts[0]), int(parts[1])
     except ValueError:
         raise GraphLoadError(f"Malformed format_version: '{raw}'") from None
     our_major, our_minor = (int(x) for x in FORMAT_VERSION.split("."))
     if file_major != our_major:
-        raise GraphLoadError(
-            f"Incompatible format version: file is {raw}, "
-            f"this library supports {FORMAT_VERSION}.x"
-        )
+        raise GraphLoadError(f"Incompatible format version: file is {raw}, this library supports {FORMAT_VERSION}.x")
     if file_minor > our_minor:
         warnings.warn(
             f"TOML file format version {raw} is newer than supported "
@@ -128,6 +123,7 @@ def _check_format_version(doc: dict) -> None:
 # Map serialization
 # ---------------------------------------------------------------------------
 
+
 def _serialize_map(m: Map) -> dict:
     """Serialize a Map instance to a TOML-friendly dict.
 
@@ -139,6 +135,7 @@ def _serialize_map(m: Map) -> dict:
 # ---------------------------------------------------------------------------
 # Edge extraction (forward-only)
 # ---------------------------------------------------------------------------
+
 
 def _unit_sort_key(unit: Unit) -> str:
     """Stable sort key for units."""
@@ -298,6 +295,7 @@ def _edge_dict(src: str, dst: str, m: Map) -> dict:
 # ---------------------------------------------------------------------------
 # Basis / Dimension / Transform serialization
 # ---------------------------------------------------------------------------
+
 
 def _serialize_basis(basis: Basis) -> dict:
     """Serialize a Basis to TOML dict."""
@@ -573,6 +571,7 @@ def _collect_kinds(graph, explicit_kinds: 'KindLattice | None') -> list[dict]:
 # Export: to_toml()
 # ---------------------------------------------------------------------------
 
+
 def to_toml(
     graph,
     path: Union[str, Path],
@@ -606,10 +605,7 @@ def to_toml(
     try:
         import tomli_w
     except ImportError:
-        raise ImportError(
-            "tomli_w is required for TOML export. "
-            "Install with: pip install ucon[serialization]"
-        )
+        raise ImportError("tomli_w is required for TOML export. Install with: pip install ucon[serialization]")
 
     path = Path(path)
     doc: dict = {}
@@ -655,24 +651,16 @@ def to_toml(
 
     # [bases.*]
     if bases:
-        doc["bases"] = {
-            name: _serialize_basis(b) for name, b in sorted(bases.items())
-        }
+        doc["bases"] = {name: _serialize_basis(b) for name, b in sorted(bases.items())}
 
     # [dimensions.*]
     if dimensions:
-        doc["dimensions"] = {
-            name: _serialize_dimension(d)
-            for name, d in sorted(dimensions.items())
-        }
+        doc["dimensions"] = {name: _serialize_dimension(d) for name, d in sorted(dimensions.items())}
 
     # [transforms.*]
     transforms = _collect_transforms(graph)
     if transforms:
-        doc["transforms"] = {
-            name: _serialize_transform(bt)
-            for name, bt in sorted(transforms.items())
-        }
+        doc["transforms"] = {name: _serialize_transform(bt) for name, bt in sorted(transforms.items())}
 
     # [[units]]
     units_list = _collect_units(graph)
@@ -778,14 +766,10 @@ def _collect_contexts(graph) -> dict[str, dict]:
         for ce in ctx.edges:
             # Determine src/dst name
             src_name = (
-                _product_key_to_expression(_product_key(ce.src))
-                if isinstance(ce.src, UnitProduct)
-                else ce.src.name
+                _product_key_to_expression(_product_key(ce.src)) if isinstance(ce.src, UnitProduct) else ce.src.name
             )
             dst_name = (
-                _product_key_to_expression(_product_key(ce.dst))
-                if isinstance(ce.dst, UnitProduct)
-                else ce.dst.name
+                _product_key_to_expression(_product_key(ce.dst)) if isinstance(ce.dst, UnitProduct) else ce.dst.name
             )
             edges.append(_edge_dict(src_name, dst_name, ce.map))
         ctx_dict["edges"] = edges
@@ -795,15 +779,13 @@ def _collect_contexts(graph) -> dict[str, dict]:
 
 def _product_key(prod: UnitProduct) -> tuple:
     """Build the hashable product key for a UnitProduct (same as ConversionGraph)."""
-    return tuple(sorted(
-        (uf.unit.name, uf.unit.dimension, uf.scale, exp)
-        for uf, exp in prod.factors.items()
-    ))
+    return tuple(sorted((uf.unit.name, uf.unit.dimension, uf.scale, exp) for uf, exp in prod.factors.items()))
 
 
 # ---------------------------------------------------------------------------
 # Import: from_toml()
 # ---------------------------------------------------------------------------
+
 
 def from_toml(path: Union[str, Path], *, strict: bool = True):
     """Import a ConversionGraph from a TOML file.
@@ -839,9 +821,7 @@ def from_toml(path: Union[str, Path], *, strict: bool = True):
     for name, spec in doc.get("bases", {}).items():
         comp_list = _require(spec, "components", f"bases.{name}")
         if not isinstance(comp_list, list):
-            raise GraphLoadError(
-                f"[bases.{name}].components must be a list"
-            )
+            raise GraphLoadError(f"[bases.{name}].components must be a list")
         components = []
         for i, c in enumerate(comp_list):
             if isinstance(c, dict):
@@ -851,8 +831,7 @@ def from_toml(path: Union[str, Path], *, strict: bool = True):
                 components.append(BasisComponent(c))
             else:
                 raise GraphLoadError(
-                    f"[bases.{name}].components[{i}]: expected string or table, "
-                    f"got {type(c).__name__}"
+                    f"[bases.{name}].components[{i}]: expected string or table, got {type(c).__name__}"
                 )
         basis_map[name] = Basis(name, components)
 
@@ -862,18 +841,11 @@ def from_toml(path: Union[str, Path], *, strict: bool = True):
         basis_name = _require(spec, "basis", f"dimensions.{name}")
         basis = basis_map.get(basis_name)
         if basis is None:
-            raise GraphLoadError(
-                f"[dimensions.{name}]: references unknown basis '{basis_name}'"
-            )
+            raise GraphLoadError(f"[dimensions.{name}]: references unknown basis '{basis_name}'")
         raw_vector = _require(spec, "vector", f"dimensions.{name}")
         if not isinstance(raw_vector, list):
-            raise GraphLoadError(
-                f"[dimensions.{name}].vector must be a list"
-            )
-        vec_components = tuple(
-            Fraction(c) if isinstance(c, str) else c
-            for c in raw_vector
-        )
+            raise GraphLoadError(f"[dimensions.{name}].vector must be a list")
+        vec_components = tuple(Fraction(c) if isinstance(c, str) else c for c in raw_vector)
         vector = Vector(basis, vec_components)
         tag = spec.get("tag")
         symbol = spec.get("symbol")
@@ -887,27 +859,15 @@ def from_toml(path: Union[str, Path], *, strict: bool = True):
         source = basis_map.get(src_name)
         target = basis_map.get(tgt_name)
         if source is None:
-            raise GraphLoadError(
-                f"[transforms.{name}]: references unknown source basis '{src_name}'"
-            )
+            raise GraphLoadError(f"[transforms.{name}]: references unknown source basis '{src_name}'")
         if target is None:
-            raise GraphLoadError(
-                f"[transforms.{name}]: references unknown target basis '{tgt_name}'"
-            )
+            raise GraphLoadError(f"[transforms.{name}]: references unknown target basis '{tgt_name}'")
 
         # Parse matrix
         raw_matrix = _require(spec, "matrix", f"transforms.{name}")
         if not isinstance(raw_matrix, list):
-            raise GraphLoadError(
-                f"[transforms.{name}].matrix must be a list of lists"
-            )
-        matrix = tuple(
-            tuple(
-                Fraction(c) if isinstance(c, str) else Fraction(c)
-                for c in row
-            )
-            for row in raw_matrix
-        )
+            raise GraphLoadError(f"[transforms.{name}].matrix must be a list of lists")
+        matrix = tuple(tuple(Fraction(c) if isinstance(c, str) else Fraction(c) for c in row) for row in raw_matrix)
 
         # Check for bindings (ConstantBoundBasisTransform)
         if "bindings" in spec:
@@ -923,23 +883,21 @@ def from_toml(path: Union[str, Path], *, strict: bool = True):
                         break
                 if src_comp is None:
                     raise GraphLoadError(
-                        f"[{section}]: unknown source_component '{src_comp_name}' "
-                        f"in basis '{source.name}'"
+                        f"[{section}]: unknown source_component '{src_comp_name}' in basis '{source.name}'"
                     )
 
                 raw_target_vec = _require(b, "target_expression", section)
-                target_vec = tuple(
-                    Fraction(c) if isinstance(c, str) else Fraction(c)
-                    for c in raw_target_vec
-                )
+                target_vec = tuple(Fraction(c) if isinstance(c, str) else Fraction(c) for c in raw_target_vec)
                 const_sym = _require(b, "constant_symbol", section)
                 exp = Fraction(b.get("exponent", "1"))
-                bindings.append(ConstantBinding(
-                    source_component=src_comp,
-                    target_expression=Vector(target, target_vec),
-                    constant_symbol=const_sym,
-                    exponent=exp,
-                ))
+                bindings.append(
+                    ConstantBinding(
+                        source_component=src_comp,
+                        target_expression=Vector(target, target_vec),
+                        constant_symbol=const_sym,
+                        exponent=exp,
+                    )
+                )
             transform_map[name] = ConstantBoundBasisTransform(
                 source=source,
                 target=target,
@@ -979,10 +937,7 @@ def from_toml(path: Union[str, Path], *, strict: bool = True):
         dim_name = _require(unit_spec, "dimension", section)
         dim = dim_map.get(dim_name)
         if dim is None:
-            raise GraphLoadError(
-                f"[{section}]: unknown dimension '{dim_name}' "
-                f"for unit '{uname}'"
-            )
+            raise GraphLoadError(f"[{section}]: unknown dimension '{dim_name}' for unit '{uname}'")
 
         aliases = tuple(unit_spec.get("aliases", []))
         scalable = bool(unit_spec.get("scalable", True))
@@ -999,10 +954,7 @@ def from_toml(path: Union[str, Path], *, strict: bool = True):
                 try:
                     default_kind = active_kinds().get(default_kind).name
                 except (KindNotFound, RuntimeError):
-                    raise GraphLoadError(
-                        f"[{section}]: unknown default_kind "
-                        f"'{default_kind}' for unit '{uname}'"
-                    )
+                    raise GraphLoadError(f"[{section}]: unknown default_kind '{default_kind}' for unit '{uname}'")
 
         unit = Unit(
             name=uname,
@@ -1027,17 +979,11 @@ def from_toml(path: Union[str, Path], *, strict: bool = True):
         resolved: list[tuple[Unit, float]] = []
         for entry in raw_factors:
             if not isinstance(entry, (list, tuple)) or len(entry) != 2:
-                raise GraphLoadError(
-                    f"[{section}]: invalid base_form factor {entry!r} "
-                    f"for unit '{unit.name}'"
-                )
+                raise GraphLoadError(f"[{section}]: invalid base_form factor {entry!r} for unit '{unit.name}'")
             fname, fexp = entry
             fu = unit_map.get(fname)
             if fu is None:
-                raise GraphLoadError(
-                    f"[{section}]: unknown factor unit '{fname}' "
-                    f"in base_form for unit '{unit.name}'"
-                )
+                raise GraphLoadError(f"[{section}]: unknown factor unit '{fname}' in base_form for unit '{unit.name}'")
             resolved.append((fu, float(fexp)))
         prefactor = float(bf_spec.get("prefactor", 1.0))
         unit._set_base_form(
@@ -1064,10 +1010,7 @@ def from_toml(path: Union[str, Path], *, strict: bool = True):
             cname = _require(const_spec, "name", section)
             cvalue = _require(const_spec, "value", section)
             if not isinstance(cvalue, (int, float)):
-                raise GraphLoadError(
-                    f"[{section}]: 'value' must be numeric, "
-                    f"got {type(cvalue).__name__}"
-                )
+                raise GraphLoadError(f"[{section}]: 'value' must be numeric, got {type(cvalue).__name__}")
 
             unit_str = const_spec.get("unit", "")
             try:
@@ -1075,8 +1018,13 @@ def from_toml(path: Union[str, Path], *, strict: bool = True):
             except Exception:
                 # Fall back to local resolution
                 resolved = _resolve_unit(unit_str, unit_map, graph)
-                unit_expr = resolved if resolved is not None else Unit(
-                    name="unknown", dimension=dim_map["none"],
+                unit_expr = (
+                    resolved
+                    if resolved is not None
+                    else Unit(
+                        name="unknown",
+                        dimension=dim_map["none"],
+                    )
                 )
 
             # Resolve optional kind (prefer locally-parsed lattice)
@@ -1089,10 +1037,7 @@ def from_toml(path: Union[str, Path], *, strict: bool = True):
                     try:
                         kind = active_kinds().get(kind_str)
                     except (KindNotFound, RuntimeError):
-                        raise GraphLoadError(
-                            f"[{section}]: unknown kind '{kind_str}' "
-                            f"for constant '{sym}'"
-                        )
+                        raise GraphLoadError(f"[{section}]: unknown kind '{kind_str}' for constant '{sym}'")
 
             const = Constant(
                 symbol=sym,
@@ -1112,13 +1057,10 @@ def from_toml(path: Union[str, Path], *, strict: bool = True):
     # 8. Build constant lookup table (symbol → ExprResult) for expression
     #    factors in edges.
     import unicodedata
+
     constant_table: dict[str, ExprResult] = {}
     for const in constants:
-        rel_unc = (
-            abs(const.uncertainty / const.value)
-            if const.uncertainty is not None and const.value != 0
-            else 0.0
-        )
+        rel_unc = abs(const.uncertainty / const.value) if const.uncertainty is not None and const.value != 0 else 0.0
         er = ExprResult(const.value, rel_unc)
         constant_table[const.symbol] = er
         # Python's ast.parse() applies NFKC normalization to identifiers
@@ -1142,9 +1084,7 @@ def from_toml(path: Union[str, Path], *, strict: bool = True):
             if src_unit is None or dst_unit is None:
                 if strict:
                     unresolvable = src_name if src_unit is None else dst_name
-                    raise GraphLoadError(
-                        f"[{section}]: cannot resolve unit '{unresolvable}'"
-                    )
+                    raise GraphLoadError(f"[{section}]: cannot resolve unit '{unresolvable}'")
                 continue
             m = _build_edge_map(edge_spec, _build_map, constant_table)
             graph.add_edge(src=src_unit, dst=dst_unit, map=m)
@@ -1161,12 +1101,9 @@ def from_toml(path: Union[str, Path], *, strict: bool = True):
             if src_prod is None or dst_prod is None:
                 if strict:
                     failed = src_expr if src_prod is None else dst_expr
-                    raise GraphLoadError(
-                        f"[{section}]: cannot resolve product expression '{failed}'"
-                    )
+                    raise GraphLoadError(f"[{section}]: cannot resolve product expression '{failed}'")
                 warnings.warn(
-                    f"[{section}]: skipping unresolvable product edge "
-                    f"'{src_expr}' -> '{dst_expr}'",
+                    f"[{section}]: skipping unresolvable product edge '{src_expr}' -> '{dst_expr}'",
                     stacklevel=2,
                 )
                 continue
@@ -1183,16 +1120,16 @@ def from_toml(path: Union[str, Path], *, strict: bool = True):
             if src_unit is None or dst_unit is None:
                 if strict:
                     unresolvable = src_name if src_unit is None else dst_name
-                    raise GraphLoadError(
-                        f"[{section}]: cannot resolve unit '{unresolvable}'"
-                    )
+                    raise GraphLoadError(f"[{section}]: cannot resolve unit '{unresolvable}'")
                 continue
             m = _build_edge_map(edge_spec, _build_map, constant_table)
             transform_name = edge_spec.get("transform")
             bt = transform_map.get(transform_name) if transform_name else None
             if bt is not None:
                 graph.add_edge(
-                    src=src_unit, dst=dst_unit, map=m,
+                    src=src_unit,
+                    dst=dst_unit,
+                    map=m,
                     basis_transform=bt,
                 )
 
@@ -1216,9 +1153,7 @@ def from_toml(path: Union[str, Path], *, strict: bool = True):
                 if src_unit is None or dst_unit is None:
                     if strict:
                         unresolvable = src_name if src_unit is None else dst_name
-                        raise GraphLoadError(
-                            f"[{section}]: cannot resolve unit '{unresolvable}'"
-                        )
+                        raise GraphLoadError(f"[{section}]: cannot resolve unit '{unresolvable}'")
                     continue
 
                 m = _build_edge_map(edge_spec, _build_map)
@@ -1239,6 +1174,7 @@ def from_toml(path: Union[str, Path], *, strict: bool = True):
 # Import helpers
 # ---------------------------------------------------------------------------
 
+
 def _resolve_unit(name: str, unit_map: dict[str, Unit], graph) -> Union[Unit, None]:
     """Resolve a unit name from the local unit map or graph registry."""
     if name in unit_map:
@@ -1254,7 +1190,9 @@ def _resolve_unit(name: str, unit_map: dict[str, Unit], graph) -> Union[Unit, No
 
 
 def _resolve_context_unit(
-    name: str, unit_map: dict[str, Unit], graph,
+    name: str,
+    unit_map: dict[str, Unit],
+    graph,
 ) -> Union[Unit, UnitProduct, None]:
     """Resolve a unit name for context edges.
 

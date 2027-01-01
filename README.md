@@ -223,7 +223,14 @@ make venv                        # Create virtual environment
 source .ucon-3.12/bin/activate   # Activate
 make test                        # Run tests
 make test-all                    # Run tests across all Python versions
+make format-check                # Check runtime package formatting
+make lint                        # Run Ruff style checks
+make typecheck                   # Run Pyright type checks
+make check                       # Run all quality checks
 ```
+
+The quality checks target the runtime package. Generated stubs and dynamic
+registry paths continue to use the existing stub, cache, and test checks.
 
 When modifying `ucon/dimension.py` (adding/removing dimensions), regenerate the type stubs:
 

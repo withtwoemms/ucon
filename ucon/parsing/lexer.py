@@ -17,6 +17,7 @@ and identifiers — but knows nothing about :class:`Unit` or
 :class:`Dimension`. Each grammar layer maps identifiers to its own
 target type.
 """
+
 from __future__ import annotations
 
 import re
@@ -26,19 +27,21 @@ from enum import Enum, auto
 
 class _TokenType(Enum):
     """Token types for unit/dimension expression lexers."""
-    IDENT = auto()      # Unit/dimension name or scale+unit
-    NUMBER = auto()     # Numeric exponent
-    MUL = auto()        # *, ·, ⋅, ×
-    DIV = auto()        # /
-    POW = auto()        # ^
-    LPAREN = auto()     # (
-    RPAREN = auto()     # )
-    EOF = auto()        # End of input
+
+    IDENT = auto()  # Unit/dimension name or scale+unit
+    NUMBER = auto()  # Numeric exponent
+    MUL = auto()  # *, ·, ⋅, ×
+    DIV = auto()  # /
+    POW = auto()  # ^
+    LPAREN = auto()  # (
+    RPAREN = auto()  # )
+    EOF = auto()  # End of input
 
 
 @dataclass
 class _Token:
     """A lexical token from an expression."""
+
     type: _TokenType
     value: str
     position: int
@@ -110,7 +113,7 @@ class _Tokenizer:
                 self.pos += 1
             else:
                 break
-        return self.expression[start:self.pos]
+        return self.expression[start : self.pos]
 
     def _read_number(self) -> str:
         """Read a numeric value (integer or float, possibly negative)."""
@@ -120,17 +123,20 @@ class _Tokenizer:
         while self.pos < self.length and self.expression[self.pos].isdigit():
             self.pos += 1
         # Handle decimal point for float exponents (e.g., ^2.0)
-        if (self.pos < self.length and self.expression[self.pos] == '.'
-                and self.pos + 1 < self.length
-                and self.expression[self.pos + 1].isdigit()):
+        if (
+            self.pos < self.length
+            and self.expression[self.pos] == '.'
+            and self.pos + 1 < self.length
+            and self.expression[self.pos + 1].isdigit()
+        ):
             self.pos += 1  # consume '.'
             while self.pos < self.length and self.expression[self.pos].isdigit():
                 self.pos += 1
-        return self.expression[start:self.pos]
+        return self.expression[start : self.pos]
 
     def _read_superscript(self) -> str:
         """Read a Unicode superscript sequence and convert to ASCII."""
-        match = _SUPERSCRIPT_PATTERN.match(self.expression[self.pos:])
+        match = _SUPERSCRIPT_PATTERN.match(self.expression[self.pos :])
         if match:
             superscript = match.group()
             self.pos += len(superscript)
@@ -177,8 +183,7 @@ class _Tokenizer:
             return _Token(_TokenType.NUMBER, num, start_pos)
 
         # Numbers (for exponents after ^)
-        if ch.isdigit() or (ch == '-' and self.pos + 1 < self.length
-                           and self.expression[self.pos + 1].isdigit()):
+        if ch.isdigit() or (ch == '-' and self.pos + 1 < self.length and self.expression[self.pos + 1].isdigit()):
             num = self._read_number()
             return _Token(_TokenType.NUMBER, num, start_pos)
 

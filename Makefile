@@ -32,6 +32,11 @@ help:
 	@echo "  ${CYAN}install-test${RESET}  - Install with test dependencies only"
 	@echo "  ${CYAN}test${RESET}          - Run tests (PYTHON=X.Y for specific version)"
 	@echo "  ${CYAN}test-all${RESET}      - Run tests across all supported Python versions"
+	@echo "  ${CYAN}format${RESET}        - Format the runtime package"
+	@echo "  ${CYAN}format-check${RESET}  - Check runtime package formatting"
+	@echo "  ${CYAN}lint${RESET}          - Run Ruff style checks"
+	@echo "  ${CYAN}typecheck${RESET}     - Run Pyright type checks"
+	@echo "  ${CYAN}check${RESET}         - Run format, style and type checks"
 	@echo "  ${CYAN}coverage${RESET}      - Generate coverage report"
 	@echo "  ${CYAN}build${RESET}         - Build source and wheel distributions"
 	@echo "  ${CYAN}docs${RESET}          - Build documentation (output in site/)"
@@ -120,6 +125,26 @@ test-all: ${UV_INSTALLED}
 		uv run --python $$pyver -m pytest ${TESTDIR} -q \
 		|| echo "${YELLOW}Python $$pyver: FAILED or not available${RESET}"; \
 	done
+
+# --- Quality checks ---
+.PHONY: format
+format:
+	@uv run --extra lint ruff format ucon
+
+.PHONY: format-check
+format-check:
+	@uv run --extra lint ruff format --check ucon
+
+.PHONY: lint
+lint:
+	@uv run --extra lint ruff check ucon
+
+.PHONY: typecheck
+typecheck:
+	@uv run --extra lint pyright
+
+.PHONY: check
+check: format-check lint typecheck
 
 # --- Coverage ---
 .PHONY: coverage

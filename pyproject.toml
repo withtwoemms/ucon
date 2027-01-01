@@ -44,6 +44,7 @@ test = ["coverage[toml]>=5.5", "pytest>=7.0", "numpy>=1.20", "pandas>=1.3; pytho
 pydantic = ["pydantic>=2.0"]
 serialization = ["tomli_w>=1.0"]
 docs = ["mkdocs-material", "mkdocstrings[python]"]
+lint = ["ruff>=0.17.8", "pyright>=1.1.414"]
 numpy = ["numpy>=1.20"]
 pandas = ["pandas>=1.3; python_version >= '3.8'"]
 polars = ["polars>=0.15; python_version >= '3.8'"]
@@ -77,6 +78,51 @@ local_scheme = "no-local-version"
 [tool.uv]
 python-preference = "managed"
 cache-dir = ".uv_cache"
+
+# -----------------------------------------------------------------------------
+# Ruff Configuration
+# -----------------------------------------------------------------------------
+
+[tool.ruff]
+target-version = "py37"
+line-length = 120
+exclude = ["ucon/*.pyi"]
+
+[tool.ruff.format]
+quote-style = "preserve"
+indent-style = "space"
+skip-magic-trailing-comma = false
+
+[tool.ruff.lint]
+select = ["E", "F"]
+
+[tool.ruff.lint.per-file-ignores]
+# These modules deliberately expose names through dynamic registries or public
+# re-exports. Their import-time behavior is covered by the existing tests.
+"ucon/__init__.py" = ["E402", "F401"]
+"ucon/_cache.py" = ["E402", "E501", "F401", "F821", "F841"]
+"ucon/constants.py" = ["F401", "F822"]
+"ucon/units.py" = ["F401"]
+"ucon/conversion.py" = ["E501", "F401", "F821", "F541", "F841"]
+"ucon/serialization.py" = ["F401"]
+"ucon/parsing/units.py" = ["F401", "F822"]
+"ucon/parsing/__init__.py" = ["F401"]
+# Optional adapters keep their integration names available for users who
+# install the corresponding extra.
+"ucon/integrations/pandas.py" = ["F401"]
+"ucon/integrations/polars.py" = ["F401"]
+"ucon/integrations/pydantic.py" = ["F401"]
+# These runtime-heavy modules use reflective objects or type-only imports that
+# Ruff cannot distinguish from executable imports.
+"ucon/formulas/types.py" = ["F401"]
+"ucon/formulas/exceptions.py" = ["F821"]
+"ucon/core/_types.py" = ["E501", "F401", "F821"]
+"ucon/contexts.py" = ["F822"]
+"ucon/dimension.py" = ["E501", "F401"]
+"ucon/quantity.py" = ["F401"]
+"ucon/resolver.py" = ["F401"]
+"ucon/system/__init__.py" = ["F401", "F541"]
+"ucon/maps.py" = ["F541"]
 
 # -----------------------------------------------------------------------------
 # Coverage Configuration

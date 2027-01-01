@@ -81,11 +81,13 @@ def install_default_active_context() -> None:
     kinds = getattr(graph, '_kind_lattice', None) or KindLattice()
     formulas = getattr(graph, '_formula_registry', None) or FormulaRegistry()
     aspects = getattr(graph, '_aspect_forest', None) or AspectForest()
-    _active_var.set(ActiveContext(
-        system=system,
-        formulas=formulas,
-        kinds=kinds,
-        strict=True,
-        aspects=aspects,
-    ))
+    _active_var.set(
+        ActiveContext(
+            system=system,
+            formulas=formulas,
+            kinds=kinds,
+            strict=True,
+            aspects=aspects,
+        )
+    )
     constants._populate_cache(graph._package_constants)

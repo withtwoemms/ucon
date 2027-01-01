@@ -32,6 +32,7 @@ This module is loaded lazily by :mod:`ucon.parsing` (via PEP 562
 time anyone *calls* :func:`parse_dimension`, :mod:`ucon.dimension` is
 fully loaded.
 """
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -58,6 +59,7 @@ def _active_dimension_names() -> dict[str, "Dimension"]:
     if ctx is not None:
         return ctx.system.dimensions
     return _STANDARD_ATTRS
+
 
 if TYPE_CHECKING:
     from ucon.system import UnitSystem
@@ -197,10 +199,7 @@ class _DimensionParser:
             self._advance()
             exp_tok = self._advance()
             if exp_tok.type != _TokenType.NUMBER:
-                raise ValueError(
-                    f"Expected exponent at position {exp_tok.position} "
-                    f"in dimension {self._spec!r}"
-                )
+                raise ValueError(f"Expected exponent at position {exp_tok.position} in dimension {self._spec!r}")
             return base ** _to_exponent(exp_tok.value)
         # Implicit Unicode-superscript exponent.
         if self._current.type == _TokenType.NUMBER:
@@ -213,10 +212,7 @@ class _DimensionParser:
             self._advance()
             expr = self._parse_expr()
             if self._current.type != _TokenType.RPAREN:
-                raise ValueError(
-                    f"Expected ')' at position {self._current.position} "
-                    f"in dimension {self._spec!r}"
-                )
+                raise ValueError(f"Expected ')' at position {self._current.position} in dimension {self._spec!r}")
             self._advance()
             return expr
         # Bare ``1`` as the dimensionless identity (so ``"1/T"`` parses).
@@ -226,10 +222,7 @@ class _DimensionParser:
         if self._current.type == _TokenType.IDENT:
             tok = self._advance()
             return self._resolve_atom(tok.value)
-        raise ValueError(
-            f"Expected dimension or '(' at position {self._current.position} "
-            f"in dimension {self._spec!r}"
-        )
+        raise ValueError(f"Expected dimension or '(' at position {self._current.position} in dimension {self._spec!r}")
 
     def _resolve_atom(self, ident: str) -> "Dimension":
         # Named dimensions (component or derived) take priority. This means
@@ -241,9 +234,7 @@ class _DimensionParser:
         for comp in self._basis:
             if ident == comp.symbol or ident == comp.name:
                 return Dimension.from_components(self._basis, **{comp.name: 1})
-        raise ValueError(
-            f"Unknown dimension identifier {ident!r} in dimension {self._spec!r}"
-        )
+        raise ValueError(f"Unknown dimension identifier {ident!r} in dimension {self._spec!r}")
 
 
 def _to_exponent(s: str) -> int | float:

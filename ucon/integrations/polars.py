@@ -26,6 +26,7 @@ from typing import Union, TYPE_CHECKING, Iterator, Optional
 
 try:
     import polars as pl
+
     _HAS_POLARS = True
 except ImportError:
     _HAS_POLARS = False
@@ -42,10 +43,7 @@ from ucon.graph import get_default_graph
 def _require_polars() -> None:
     """Raise ImportError if polars is not available."""
     if not _HAS_POLARS:
-        raise ImportError(
-            "Polars is required for NumberColumn. "
-            "Install with: pip install ucon[polars]"
-        )
+        raise ImportError("Polars is required for NumberColumn. Install with: pip install ucon[polars]")
 
 
 class NumberColumn:
@@ -105,8 +103,7 @@ class NumberColumn:
                 self._uncertainty = uncertainty.cast(pl.Float64)
                 if len(self._uncertainty) != len(self._series):
                     raise ValueError(
-                        f"Uncertainty length {len(self._uncertainty)} does not match "
-                        f"series length {len(self._series)}"
+                        f"Uncertainty length {len(self._uncertainty)} does not match series length {len(self._series)}"
                     )
         else:
             self._uncertainty = None
@@ -228,8 +225,7 @@ class NumberColumn:
             result_unit = self._unit * other.unit
 
             new_unc = self._propagate_mul_uncertainty(
-                self._series, self._uncertainty,
-                other.quantity, other.uncertainty
+                self._series, self._uncertainty, other.quantity, other.uncertainty
             )
             return NumberColumn(series=result, unit=result_unit, uncertainty=new_unc)
 
@@ -240,8 +236,7 @@ class NumberColumn:
             result = self._series * other._series
             result_unit = self._unit * other._unit
             new_unc = self._propagate_mul_uncertainty(
-                self._series, self._uncertainty,
-                other._series, other._uncertainty
+                self._series, self._uncertainty, other._series, other._uncertainty
             )
             return NumberColumn(series=result, unit=result_unit, uncertainty=new_unc)
 
@@ -271,8 +266,7 @@ class NumberColumn:
             result_unit = self._unit / other.unit
 
             new_unc = self._propagate_div_uncertainty(
-                self._series, self._uncertainty,
-                other.quantity, other.uncertainty
+                self._series, self._uncertainty, other.quantity, other.uncertainty
             )
             return NumberColumn(series=result, unit=result_unit, uncertainty=new_unc)
 
@@ -283,8 +277,7 @@ class NumberColumn:
             result = self._series / other._series
             result_unit = self._unit / other._unit
             new_unc = self._propagate_div_uncertainty(
-                self._series, self._uncertainty,
-                other._series, other._uncertainty
+                self._series, self._uncertainty, other._series, other._uncertainty
             )
             return NumberColumn(series=result, unit=result_unit, uncertainty=new_unc)
 
@@ -295,9 +288,7 @@ class NumberColumn:
         if isinstance(other, Number):
             self._check_same_unit(other.unit)
             result = self._series + other.quantity
-            new_unc = self._propagate_add_uncertainty(
-                self._uncertainty, other.uncertainty
-            )
+            new_unc = self._propagate_add_uncertainty(self._uncertainty, other.uncertainty)
             return NumberColumn(series=result, unit=self._unit, uncertainty=new_unc)
 
         if isinstance(other, NumberColumn):
@@ -306,9 +297,7 @@ class NumberColumn:
                 raise ValueError(f"Length mismatch: {len(self)} vs {len(other)}")
 
             result = self._series + other._series
-            new_unc = self._propagate_add_uncertainty(
-                self._uncertainty, other._uncertainty
-            )
+            new_unc = self._propagate_add_uncertainty(self._uncertainty, other._uncertainty)
             return NumberColumn(series=result, unit=self._unit, uncertainty=new_unc)
 
         return NotImplemented
@@ -322,9 +311,7 @@ class NumberColumn:
         if isinstance(other, Number):
             self._check_same_unit(other.unit)
             result = self._series - other.quantity
-            new_unc = self._propagate_add_uncertainty(
-                self._uncertainty, other.uncertainty
-            )
+            new_unc = self._propagate_add_uncertainty(self._uncertainty, other.uncertainty)
             return NumberColumn(series=result, unit=self._unit, uncertainty=new_unc)
 
         if isinstance(other, NumberColumn):
@@ -333,9 +320,7 @@ class NumberColumn:
                 raise ValueError(f"Length mismatch: {len(self)} vs {len(other)}")
 
             result = self._series - other._series
-            new_unc = self._propagate_add_uncertainty(
-                self._uncertainty, other._uncertainty
-            )
+            new_unc = self._propagate_add_uncertainty(self._uncertainty, other._uncertainty)
             return NumberColumn(series=result, unit=self._unit, uncertainty=new_unc)
 
         return NotImplemented
@@ -436,8 +421,7 @@ class NumberColumn:
         """Raise ValueError if units don't match for addition/subtraction."""
         if self._unit != other_unit:
             raise ValueError(
-                f"Cannot add/subtract quantities with different units: "
-                f"{self._format_unit()} vs {other_unit}"
+                f"Cannot add/subtract quantities with different units: {self._format_unit()} vs {other_unit}"
             )
 
     def _propagate_mul_uncertainty(
@@ -569,10 +553,7 @@ class NumberColumn:
         # Propagate uncertainty through conversion
         new_unc = None
         if self._uncertainty is not None:
-            derivative = self._series.map_elements(
-                lambda x: abs(conversion_map.derivative(x)),
-                return_dtype=pl.Float64
-            )
+            derivative = self._series.map_elements(lambda x: abs(conversion_map.derivative(x)), return_dtype=pl.Float64)
             if isinstance(self._uncertainty, float):
                 new_unc = derivative * self._uncertainty
             else:

@@ -64,9 +64,7 @@ def resolve_basis(*, system: Any = None, fallback: Any = None) -> Any:
     return ctx.system.basis if ctx is not None else fallback
 
 
-def resolve_basis_graph(
-    *, system: Any = None, graph: Any = None, fallback: Any = None
-) -> Any:
+def resolve_basis_graph(*, system: Any = None, graph: Any = None, fallback: Any = None) -> Any:
     """Resolve a basis graph using the standard precedence cascade.
 
     Precedence: explicit ``graph`` > explicit ``system.basis_graph`` >

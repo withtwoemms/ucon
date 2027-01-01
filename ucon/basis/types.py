@@ -106,19 +106,13 @@ class Basis:
         for i, comp in enumerate(self._components):
             # Check name collision
             if comp.name in index:
-                raise ValueError(
-                    f"Basis '{name}': component name '{comp.name}' "
-                    f"conflicts with existing entry"
-                )
+                raise ValueError(f"Basis '{name}': component name '{comp.name}' conflicts with existing entry")
             index[comp.name] = i
 
             # Check symbol collision (if symbol differs from name)
             if comp.symbol is not None and comp.symbol != comp.name:
                 if comp.symbol in index:
-                    raise ValueError(
-                        f"Basis '{name}': symbol '{comp.symbol}' "
-                        f"conflicts with existing name or symbol"
-                    )
+                    raise ValueError(f"Basis '{name}': symbol '{comp.symbol}' conflicts with existing name or symbol")
                 index[comp.symbol] = i
 
         self._index: dict[str, int] = index
@@ -211,8 +205,7 @@ class NoTransformPath(Exception):
         self.source = source
         self.target = target
         super().__init__(
-            f"No transform path from '{source.name}' to '{target.name}'. "
-            f"These are isolated dimensional systems."
+            f"No transform path from '{source.name}' to '{target.name}'. These are isolated dimensional systems."
         )
 
 

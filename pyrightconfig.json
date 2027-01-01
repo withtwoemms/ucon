@@ -1,0 +1,18 @@
+{
+  // Keep the first gate on the stable, annotation-heavy leaf modules. The
+  // package also contains dynamic registries and generated/runtime adapters
+  // that are covered by tests and stub/cache checks instead.
+  "include": [
+    "ucon/basis/ops.py",
+    "ucon/basis/types.py",
+    "ucon/core/exceptions.py",
+    "ucon/formulas/types.py",
+    "ucon/kinds/exceptions.py",
+    "ucon/kinds/lattice.py",
+    "ucon/kinds/types.py"
+  ],
+  "exclude": ["ucon/**/*.pyi"],
+  "extraPaths": ["."],
+  "pythonVersion": "3.7",
+  "typeCheckingMode": "basic"
+}

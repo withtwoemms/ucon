@@ -11,6 +11,7 @@ Runtime dimensional validation for functions accepting Number arguments.
 Provides the @enforce_dimensions decorator, which validates Number arguments
 against their Number[Dimension.X] annotations at call time.
 """
+
 from __future__ import annotations
 
 import functools
@@ -131,7 +132,7 @@ def _coerce_product_to_si(value: Number) -> Number:
             return value  # can't coerce algebraically
         if not all(u.dimension.vector.basis == SI for u, _ in bf.factors):
             return value  # factors aren't SI
-        combined_prefactor *= bf.prefactor ** exp
+        combined_prefactor *= bf.prefactor**exp
         for base_unit, base_exp in bf.factors:
             si_factors[base_unit] = si_factors.get(base_unit, 0.0) + base_exp * exp
     si_unit = UnitProduct(si_factors)
@@ -167,9 +168,7 @@ def _coerce_via_graph(value: Number, *, system: "UnitSystem | None" = None) -> N
     dim_edges = graph._unit_edges.get(si_dim, {})
     target = None
     for candidate in dim_edges:
-        if (isinstance(candidate, Unit)
-                and not isinstance(candidate, RebasedUnit)
-                and candidate.dimension == si_dim):
+        if isinstance(candidate, Unit) and not isinstance(candidate, RebasedUnit) and candidate.dimension == si_dim:
             bf = candidate.base_form
             if bf is not None and bf.prefactor == 1.0:
                 target = candidate
@@ -177,9 +176,7 @@ def _coerce_via_graph(value: Number, *, system: "UnitSystem | None" = None) -> N
     # Fallback: any non-rebased SI unit with matching dimension
     if target is None:
         for candidate in dim_edges:
-            if (isinstance(candidate, Unit)
-                    and not isinstance(candidate, RebasedUnit)
-                    and candidate.dimension == si_dim):
+            if isinstance(candidate, Unit) and not isinstance(candidate, RebasedUnit) and candidate.dimension == si_dim:
                 target = candidate
                 break
 
@@ -254,8 +251,10 @@ def enforce_dimensions(fn=None, *, system: "UnitSystem | None" = None):
     """
     # Factory form: @enforce_dimensions(system=sys)
     if fn is None:
+
         def decorator(f):
             return enforce_dimensions(f, system=system)
+
         return decorator
 
     hints = get_type_hints(fn, include_extras=True)
@@ -289,15 +288,10 @@ def enforce_dimensions(fn=None, *, system: "UnitSystem | None" = None):
             if value is None:
                 continue
             if not isinstance(value, Number):
-                raise TypeError(
-                    f"{name}: expected Number, got {type(value).__name__}"
-                )
+                raise TypeError(f"{name}: expected Number, got {type(value).__name__}")
             actual = _get_dimension(value)
             if not _dimensions_compatible(actual, constraint.dimension):
-                raise ValueError(
-                    f"{name}: expected dimension '{constraint.dimension.name}', "
-                    f"got '{actual.name}'"
-                )
+                raise ValueError(f"{name}: expected dimension '{constraint.dimension.name}', got '{actual.name}'")
 
         # Kind validation (after dimension check, before coercion).
         for name, constraint in kind_checks.items():
@@ -305,23 +299,15 @@ def enforce_dimensions(fn=None, *, system: "UnitSystem | None" = None):
             if value is None:
                 continue
             if not isinstance(value, Number):
-                raise TypeError(
-                    f"{name}: expected Number, got {type(value).__name__}"
-                )
+                raise TypeError(f"{name}: expected Number, got {type(value).__name__}")
             if value.kind is None:
-                raise ValueError(
-                    f"{name}: expected kind '{constraint.kind.name}', "
-                    f"got unkinded Number"
-                )
+                raise ValueError(f"{name}: expected kind '{constraint.kind.name}', got unkinded Number")
             if value.kind != constraint.kind:
                 # Descendant check via active lattice
                 ctx = _sys_active_var.get()
                 lattice = ctx.kinds if ctx is not None else None
                 if lattice is None or not lattice.is_descendant(value.kind, constraint.kind):
-                    raise ValueError(
-                        f"{name}: expected kind '{constraint.kind.name}', "
-                        f"got '{value.kind.name}'"
-                    )
+                    raise ValueError(f"{name}: expected kind '{constraint.kind.name}', got '{value.kind.name}'")
 
         # Coerce cross-basis arguments to SI base units so that
         # arithmetic inside the function body does not raise.

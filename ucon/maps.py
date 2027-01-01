@@ -25,6 +25,7 @@ Classes
 All maps support both scalar and numpy array inputs. NumPy is optional;
 scalar operations use the standard library `math` module.
 """
+
 from __future__ import annotations
 
 __all__ = [
@@ -48,6 +49,7 @@ from typing import Union, TYPE_CHECKING
 if TYPE_CHECKING:
     import numpy as np
     from numpy.typing import NDArray
+
     Numeric = Union[float, NDArray[np.floating]]
 
 # --- lazy numpy accessor ---
@@ -61,6 +63,7 @@ def _get_numpy():
     if not _np_checked:
         try:
             import numpy
+
             _np = numpy
         except ImportError:
             pass
@@ -87,7 +90,7 @@ def _exp(base: float, x):
     np = _get_numpy()
     if np is not None and isinstance(x, np.ndarray):
         return np.power(base, x)
-    return base ** x
+    return base**x
 
 
 def _validate_positive(x, name: str = "x") -> None:
@@ -108,9 +111,9 @@ def _validate_positive(x, name: str = "x") -> None:
 # the way calibration equations are published (``R0*(1 + A*T + B*T**2)`` reads
 # off as ``[R0, R0*A, R0*B]``).
 
-_SOLVE_REL_TOL = 1e-14      # relative convergence tolerance for inverse solves
+_SOLVE_REL_TOL = 1e-14  # relative convergence tolerance for inverse solves
 _SOLVE_MAX_ITER = 200
-_ROOT_DEDUPE_TOL = 1e-9     # relative spacing below which two roots are one
+_ROOT_DEDUPE_TOL = 1e-9  # relative spacing below which two roots are one
 
 
 def _strip_trailing_zeros(coeffs: tuple) -> tuple:
@@ -146,10 +149,7 @@ def _poly_compose(outer: tuple, inner: tuple) -> tuple:
 
 def _poly_add(p: tuple, q: tuple) -> tuple:
     n = max(len(p), len(q))
-    return tuple(
-        (p[i] if i < len(p) else 0.0) + (q[i] if i < len(q) else 0.0)
-        for i in range(n)
-    )
+    return tuple((p[i] if i < len(p) else 0.0) + (q[i] if i < len(q) else 0.0) for i in range(n))
 
 
 def _poly_mul(p: tuple, q: tuple) -> tuple:
@@ -191,7 +191,7 @@ def _poly_roots_in(coeffs: tuple, lo: float, hi: float) -> tuple:
     if len(c) <= 1:
         return ()  # constant: no isolated roots
     if len(c) == 2:
-        r = -c[0] / c[1] + 0.0   # + 0.0 normalizes -0.0
+        r = -c[0] / c[1] + 0.0  # + 0.0 normalizes -0.0
         return (r,) if lo <= r <= hi else ()
 
     breakpoints = [lo, *_poly_roots_in(_poly_derivative_coeffs(c), lo, hi), hi]
@@ -213,8 +213,7 @@ def _poly_roots_in(coeffs: tuple, lo: float, hi: float) -> tuple:
     return tuple(unique)
 
 
-def _solve_monotone(coeffs: tuple, dcoeffs: tuple, y: float,
-                    lo: float, hi: float) -> float:
+def _solve_monotone(coeffs: tuple, dcoeffs: tuple, y: float, lo: float, hi: float) -> float:
     """Return the unique ``x`` in ``[lo, hi]`` with ``p(x) == y``.
 
     Safeguarded Newton: a Newton step is taken whenever it lands inside the
@@ -328,11 +327,9 @@ class Map(ABC):
         ``to_dict()``.  Lists are handled element-wise.
         """
         if not hasattr(self, '_map_type'):
-            raise TypeError(
-                f"Cannot serialize map type: {type(self).__name__}. "
-                f"Define a _map_type class attribute."
-            )
+            raise TypeError(f"Cannot serialize map type: {type(self).__name__}. Define a _map_type class attribute.")
         from dataclasses import fields as dc_fields
+
         d: dict = {"type": self._map_type}
         for f in dc_fields(self):
             if f.name.startswith('_'):
@@ -391,7 +388,7 @@ class LinearMap(Map):
         return ComposedMap(self, other)
 
     def __pow__(self, exp: float) -> LinearMap:
-        return LinearMap(self.a ** exp, rel_uncertainty=abs(exp) * self.rel_uncertainty)
+        return LinearMap(self.a**exp, rel_uncertainty=abs(exp) * self.rel_uncertainty)
 
     def derivative(self, x: float) -> float:
         """Derivative of y = a*x is a (constant)."""
@@ -757,13 +754,9 @@ class PolynomialMap(Map):
 
         dom = tuple(float(v) for v in self.domain)
         if len(dom) != 2:
-            raise ValueError(
-                f"PolynomialMap domain must be a (lo, hi) pair, got {self.domain!r}."
-            )
+            raise ValueError(f"PolynomialMap domain must be a (lo, hi) pair, got {self.domain!r}.")
         if not dom[0] < dom[1]:
-            raise ValueError(
-                f"PolynomialMap domain must satisfy lo < hi, got {dom!r}."
-            )
+            raise ValueError(f"PolynomialMap domain must satisfy lo < hi, got {dom!r}.")
         object.__setattr__(self, 'domain', dom)
 
     @property
@@ -798,10 +791,7 @@ class PolynomialMap(Map):
         is monotone on ``[0, 1]``) and is not reported.
         """
         lo, hi = self.domain
-        return tuple(
-            r for r in _poly_roots_in(self.derivative_coefficients, lo, hi)
-            if lo < r < hi
-        )
+        return tuple(r for r in _poly_roots_in(self.derivative_coefficients, lo, hi) if lo < r < hi)
 
     @property
     def invertible(self) -> bool:
@@ -825,8 +815,7 @@ class PolynomialMap(Map):
         """
         if self.degree < 1:
             raise NonMonotoneOnDomain(
-                f"PolynomialMap with coefficients {self.coefficients} is constant "
-                f"and has no inverse branch."
+                f"PolynomialMap with coefficients {self.coefficients} is constant and has no inverse branch."
             )
         if self.degree == 1:
             a0, a1 = self.coefficients
@@ -856,9 +845,7 @@ class PolynomialMap(Map):
             return PolynomialMap(
                 _poly_compose(self.coefficients, other.coefficients),
                 domain=other.domain,
-                rel_uncertainty=math.sqrt(
-                    self.rel_uncertainty**2 + other.rel_uncertainty**2
-                ),
+                rel_uncertainty=math.sqrt(self.rel_uncertainty**2 + other.rel_uncertainty**2),
             )
         if isinstance(other, (LinearMap, AffineMap)):
             a = other.a
@@ -869,9 +856,7 @@ class PolynomialMap(Map):
                 return PolynomialMap(
                     _poly_compose(self.coefficients, (b, a)),
                     domain=(edges[0], edges[1]),
-                    rel_uncertainty=math.sqrt(
-                        self.rel_uncertainty**2 + other.rel_uncertainty**2
-                    ),
+                    rel_uncertainty=math.sqrt(self.rel_uncertainty**2 + other.rel_uncertainty**2),
                 )
         if not isinstance(other, Map):
             return NotImplemented
@@ -931,10 +916,7 @@ class PolynomialInverseMap(Map):
 
     def __post_init__(self) -> None:
         if not isinstance(self.polynomial, PolynomialMap):
-            raise TypeError(
-                f"PolynomialInverseMap wraps a PolynomialMap, got "
-                f"{type(self.polynomial).__name__}."
-            )
+            raise TypeError(f"PolynomialInverseMap wraps a PolynomialMap, got {type(self.polynomial).__name__}.")
         if not self.polynomial.invertible:
             raise NonMonotoneOnDomain(
                 f"PolynomialMap {self.polynomial.coefficients} is not invertible "
@@ -982,8 +964,7 @@ class PolynomialInverseMap(Map):
             return 1.0 / slope
         if slope == 0.0:
             raise ZeroDivisionError(
-                f"PolynomialMap derivative vanishes at x={x!r}; the inverse "
-                f"branch has infinite slope there."
+                f"PolynomialMap derivative vanishes at x={x!r}; the inverse branch has infinite slope there."
             )
         return 1.0 / slope
 

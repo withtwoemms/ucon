@@ -54,9 +54,7 @@ class OrphanParent(KindError):
     def __init__(self, kind_name: str, missing_parent: str) -> None:
         self.kind_name = kind_name
         self.missing_parent = missing_parent
-        super().__init__(
-            f"Kind {kind_name!r} references undeclared parent {missing_parent!r}"
-        )
+        super().__init__(f"Kind {kind_name!r} references undeclared parent {missing_parent!r}")
 
 
 class CrossDimensionParent(KindError):
@@ -106,11 +104,7 @@ class NameCollision(KindError):
         self.existing_dimension = existing_dimension
         self.new_dimension = new_dimension
         message = f"Duplicate kind name: {name!r}"
-        if (
-            existing_dimension is not None
-            and new_dimension is not None
-            and existing_dimension != new_dimension
-        ):
+        if existing_dimension is not None and new_dimension is not None and existing_dimension != new_dimension:
             message += (
                 f" — the kinds occupy different fibers "
                 f"({existing_dimension} vs {new_dimension}); the flat "
@@ -130,9 +124,7 @@ class AliasCollision(KindError):
     def __init__(self, alias: str, conflict_with: str) -> None:
         self.alias = alias
         self.conflict_with = conflict_with
-        super().__init__(
-            f"Alias {alias!r} collides with existing entry {conflict_with!r}"
-        )
+        super().__init__(f"Alias {alias!r} collides with existing entry {conflict_with!r}")
 
 
 class KindNotFound(KindError):
@@ -157,9 +149,7 @@ class DisjointKinds(KindError, ValueError):
     def __init__(self, left: "Kind", right: "Kind") -> None:
         self.left = left
         self.right = right
-        super().__init__(
-            f"Kinds {left.name!r} and {right.name!r} have no common ancestor"
-        )
+        super().__init__(f"Kinds {left.name!r} and {right.name!r} have no common ancestor")
 
 
 class JoinRefused(KindError):
@@ -176,6 +166,5 @@ class JoinRefused(KindError):
         self.right = right
         self.parent = parent
         super().__init__(
-            f"Cannot join kinds {left.name!r} and {right.name!r}: parent "
-            f"{parent.name!r} has join_policy=refuse"
+            f"Cannot join kinds {left.name!r} and {right.name!r}: parent {parent.name!r} has join_policy=refuse"
         )

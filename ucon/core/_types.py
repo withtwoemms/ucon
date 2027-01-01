@@ -24,6 +24,7 @@ Class definition order follows the dependency DAG::
 External consumers should import from :mod:`ucon.core` (the re-export
 facade) rather than from this private module directly.
 """
+
 from __future__ import annotations
 
 import math
@@ -143,9 +144,7 @@ _RUNG_ONE_COHORTS = (
 )
 
 #: Membership test for the hot path, mirroring ``_DEPRECATED_RATIO_NAMES``.
-_RUNG_ONE_NAMES = frozenset(
-    name for names, _ in _RUNG_ONE_COHORTS for name in names
-)
+_RUNG_ONE_NAMES = frozenset(name for names, _ in _RUNG_ONE_COHORTS for name in names)
 
 
 def _units_in(unit, names: frozenset) -> tuple:
@@ -183,14 +182,9 @@ def _warn_rung_one_units(unit) -> None:
     if not names:
         return
     for name in names:
-        guidance = next(
-            sentence
-            for cohort, sentence in _RUNG_ONE_COHORTS
-            if name in cohort
-        )
+        guidance = next(sentence for cohort, sentence in _RUNG_ONE_COHORTS if name in cohort)
         warnings.warn(
-            f"{name!r} as a unit is deprecated and will be removed in ucon "
-            f"3.0.0. {guidance}",
+            f"{name!r} as a unit is deprecated and will be removed in ucon 3.0.0. {guidance}",
             PendingDeprecationWarning,
             stacklevel=4,
         )
@@ -236,6 +230,7 @@ def _warn_deprecated_ratio_units(unit) -> None:
             stacklevel=4,
         )
 
+
 if TYPE_CHECKING:
     from ucon.graph import ConversionGraph
     from ucon.system import UnitSystem
@@ -255,6 +250,7 @@ def _get_numpy():
     if not _np_checked:
         try:
             import numpy
+
             _np = numpy
         except ImportError:
             pass
@@ -266,6 +262,7 @@ def _get_numpy():
 # Exponent
 # =====================================================================
 
+
 @total_ordering
 class Exponent:
     """
@@ -274,20 +271,23 @@ class Exponent:
     Provides comparison and division semantics used internally to represent
     magnitude prefixes (e.g., kilo, mega, micro).
     """
+
     bases = {2: math.log2, 10: math.log10}
 
     __slots__ = ("base", "power")
 
     def __init__(self, base: int, power: Union[int, float]):
         if base not in self.bases.keys():
-            raise ValueError(f'Only the following bases are supported: {reduce(lambda a,b: f"{a}, {b}", self.bases.keys())}')
+            raise ValueError(
+                f'Only the following bases are supported: {reduce(lambda a, b: f"{a}, {b}", self.bases.keys())}'
+            )
         self.base = base
         self.power = power
 
     @property
     def evaluated(self) -> float:
         """Return the numeric value of base ** power."""
-        return self.base ** self.power
+        return self.base**self.power
 
     def parts(self) -> Tuple[int, Union[int, float]]:
         """Return (base, power) tuple, used for Scale lookups."""
@@ -375,6 +375,7 @@ class Exponent:
 # Scale (with descriptor)
 # =====================================================================
 
+
 @dataclass(frozen=True)
 class _ScaleDescriptor:
     exponent: Exponent
@@ -404,39 +405,39 @@ class _ScaleDescriptor:
 @total_ordering
 class Scale(Enum):
     # Binary
-    exbi  = _ScaleDescriptor(Exponent(2, 60), "Ei", "exbi")
-    pebi  = _ScaleDescriptor(Exponent(2, 50), "Pi", "pebi")
-    tebi  = _ScaleDescriptor(Exponent(2, 40), "Ti", "tebi")
-    gibi  = _ScaleDescriptor(Exponent(2, 30), "Gi", "gibi")
-    mebi  = _ScaleDescriptor(Exponent(2, 20), "Mi", "mebi")
-    kibi  = _ScaleDescriptor(Exponent(2, 10), "Ki", "kibi")
+    exbi = _ScaleDescriptor(Exponent(2, 60), "Ei", "exbi")
+    pebi = _ScaleDescriptor(Exponent(2, 50), "Pi", "pebi")
+    tebi = _ScaleDescriptor(Exponent(2, 40), "Ti", "tebi")
+    gibi = _ScaleDescriptor(Exponent(2, 30), "Gi", "gibi")
+    mebi = _ScaleDescriptor(Exponent(2, 20), "Mi", "mebi")
+    kibi = _ScaleDescriptor(Exponent(2, 10), "Ki", "kibi")
 
     # Decimal
-    quetta = _ScaleDescriptor(Exponent(10,  30), "Q",  "quetta")
-    ronna  = _ScaleDescriptor(Exponent(10,  27), "R",  "ronna")
-    yotta  = _ScaleDescriptor(Exponent(10,  24), "Y",  "yotta")
-    zetta  = _ScaleDescriptor(Exponent(10,  21), "Z",  "zetta")
-    exa    = _ScaleDescriptor(Exponent(10,  18), "E",  "exa")
-    peta   = _ScaleDescriptor(Exponent(10,  15), "P",  "peta")
-    tera   = _ScaleDescriptor(Exponent(10,  12), "T",  "tera")
-    giga   = _ScaleDescriptor(Exponent(10,   9), "G",  "giga")
-    mega   = _ScaleDescriptor(Exponent(10,   6), "M",  "mega")
-    kilo   = _ScaleDescriptor(Exponent(10,   3), "k",  "kilo")
-    hecto  = _ScaleDescriptor(Exponent(10,   2), "h",  "hecto")
-    deca   = _ScaleDescriptor(Exponent(10,   1), "da", "deca")
-    one    = _ScaleDescriptor(Exponent(10,   0), "",   "")
-    deci   = _ScaleDescriptor(Exponent(10,  -1), "d",  "deci")
-    centi  = _ScaleDescriptor(Exponent(10,  -2), "c",  "centi")
-    milli  = _ScaleDescriptor(Exponent(10,  -3), "m",  "milli")
-    micro  = _ScaleDescriptor(Exponent(10,  -6), "µ",  "micro")
-    nano   = _ScaleDescriptor(Exponent(10,  -9), "n",  "nano")
-    pico   = _ScaleDescriptor(Exponent(10, -12), "p",  "pico")
-    femto  = _ScaleDescriptor(Exponent(10, -15), "f",  "femto")
-    atto   = _ScaleDescriptor(Exponent(10, -18), "a",  "atto")
-    zepto  = _ScaleDescriptor(Exponent(10, -21), "z",  "zepto")
-    yocto  = _ScaleDescriptor(Exponent(10, -24), "y",  "yocto")
-    ronto  = _ScaleDescriptor(Exponent(10, -27), "r",  "ronto")
-    quecto = _ScaleDescriptor(Exponent(10, -30), "q",  "quecto")
+    quetta = _ScaleDescriptor(Exponent(10, 30), "Q", "quetta")
+    ronna = _ScaleDescriptor(Exponent(10, 27), "R", "ronna")
+    yotta = _ScaleDescriptor(Exponent(10, 24), "Y", "yotta")
+    zetta = _ScaleDescriptor(Exponent(10, 21), "Z", "zetta")
+    exa = _ScaleDescriptor(Exponent(10, 18), "E", "exa")
+    peta = _ScaleDescriptor(Exponent(10, 15), "P", "peta")
+    tera = _ScaleDescriptor(Exponent(10, 12), "T", "tera")
+    giga = _ScaleDescriptor(Exponent(10, 9), "G", "giga")
+    mega = _ScaleDescriptor(Exponent(10, 6), "M", "mega")
+    kilo = _ScaleDescriptor(Exponent(10, 3), "k", "kilo")
+    hecto = _ScaleDescriptor(Exponent(10, 2), "h", "hecto")
+    deca = _ScaleDescriptor(Exponent(10, 1), "da", "deca")
+    one = _ScaleDescriptor(Exponent(10, 0), "", "")
+    deci = _ScaleDescriptor(Exponent(10, -1), "d", "deci")
+    centi = _ScaleDescriptor(Exponent(10, -2), "c", "centi")
+    milli = _ScaleDescriptor(Exponent(10, -3), "m", "milli")
+    micro = _ScaleDescriptor(Exponent(10, -6), "µ", "micro")
+    nano = _ScaleDescriptor(Exponent(10, -9), "n", "nano")
+    pico = _ScaleDescriptor(Exponent(10, -12), "p", "pico")
+    femto = _ScaleDescriptor(Exponent(10, -15), "f", "femto")
+    atto = _ScaleDescriptor(Exponent(10, -18), "a", "atto")
+    zepto = _ScaleDescriptor(Exponent(10, -21), "z", "zepto")
+    yocto = _ScaleDescriptor(Exponent(10, -24), "y", "yocto")
+    ronto = _ScaleDescriptor(Exponent(10, -27), "r", "ronto")
+    quecto = _ScaleDescriptor(Exponent(10, -30), "q", "quecto")
 
     # ---------- Exact construction (#390) ----------
     #
@@ -617,7 +618,7 @@ class Scale(Enum):
         return Scale.nearest(float(result), include_binary=include_binary)
 
     def __pow__(self, power):
-        result = self.value.exponent ** power
+        result = self.value.exponent**power
         if isinstance(result, Exponent):
             return Scale.of(*result.parts())
         include_binary = self.value.base == 2
@@ -627,6 +628,7 @@ class Scale(Enum):
 # =====================================================================
 # Scale-structure lookup (#340)
 # =====================================================================
+
 
 def _ambient_graph():
     """The conversion graph the ContextVars point at, or ``None``.
@@ -672,6 +674,7 @@ def _scale_class(unit) -> str:
 # =====================================================================
 # BaseForm
 # =====================================================================
+
 
 @dataclass(frozen=True)
 class BaseForm:
@@ -734,6 +737,7 @@ class BaseForm:
     ``1 percent`` and ``1 radian`` would read as mutually normalizable
     and combine — the v2.2.2 refusal this class underwrites.
     """
+
     factors: tuple  # tuple[tuple[Unit, float], ...]
     prefactor: float = 1.0
 
@@ -753,17 +757,11 @@ class BaseForm:
         # instead: that admits int, float, Fraction, Decimal and numpy
         # scalars, and refuses ``"1.0"``.
         if not hasattr(type(self.prefactor), '__float__'):
-            raise TypeError(
-                f"BaseForm prefactor must be a real number, got "
-                f"{self.prefactor!r}"
-            )
+            raise TypeError(f"BaseForm prefactor must be a real number, got {self.prefactor!r}")
         try:
             prefactor = float(self.prefactor)
         except (TypeError, ValueError):
-            raise TypeError(
-                f"BaseForm prefactor must be a real number, got "
-                f"{self.prefactor!r}"
-            ) from None
+            raise TypeError(f"BaseForm prefactor must be a real number, got {self.prefactor!r}") from None
         if not math.isfinite(prefactor) or prefactor <= 0.0:
             raise ValueError(
                 f"BaseForm prefactor must be positive and finite, got "
@@ -781,27 +779,18 @@ class BaseForm:
             )
         for entry in self.factors:
             if not isinstance(entry, tuple) or len(entry) != 2:
-                raise TypeError(
-                    f"BaseForm factors must be (unit, exponent) pairs, got "
-                    f"{entry!r}"
-                )
+                raise TypeError(f"BaseForm factors must be (unit, exponent) pairs, got {entry!r}")
             factor_unit, exponent = entry
             if not isinstance(factor_unit, Unit):
-                raise TypeError(
-                    f"BaseForm factor {entry!r} does not name a Unit"
-                )
-            if not isinstance(exponent, (int, float)) or isinstance(
-                exponent, bool
-            ):
-                raise TypeError(
-                    f"BaseForm factor exponent must be a real number, got "
-                    f"{exponent!r}"
-                )
+                raise TypeError(f"BaseForm factor {entry!r} does not name a Unit")
+            if not isinstance(exponent, (int, float)) or isinstance(exponent, bool):
+                raise TypeError(f"BaseForm factor exponent must be a real number, got {exponent!r}")
 
 
 # =====================================================================
 # Unit
 # =====================================================================
+
 
 @dataclass(frozen=True)
 class Unit:
@@ -858,6 +847,7 @@ class Unit:
         attribute — two Units that differ only in ``default_kind`` compare
         equal and hash identically.
     """
+
     name: str = ""
     dimension: Dimension = field(default=NONE)
     aliases: tuple[str, ...] = ()
@@ -867,7 +857,8 @@ class Unit:
 
     def __post_init__(self):
         object.__setattr__(
-            self, '_hash_cache',
+            self,
+            '_hash_cache',
             hash((self.name, self._norm(self.aliases), self.dimension)),
         )
 
@@ -930,13 +921,9 @@ class Unit:
             If ``bf`` is not a BaseForm instance.
         """
         if not isinstance(bf, BaseForm):
-            raise TypeError(
-                f"_set_base_form expects a BaseForm, got {type(bf).__name__}"
-            )
+            raise TypeError(f"_set_base_form expects a BaseForm, got {type(bf).__name__}")
         if self.base_form is not None:
-            raise ValueError(
-                f"base_form already set on {self!r}; refusing to overwrite"
-            )
+            raise ValueError(f"base_form already set on {self!r}; refusing to overwrite")
         scale_class = _scale_class(self)
         if scale_class != 'ratio':
             raise ValueError(
@@ -1018,9 +1005,7 @@ class Unit:
         """
         if self.base_form is None:
             return ((self.name, 1.0),)
-        return tuple(sorted(
-            (u.name, exp) for u, exp in self.base_form.factors
-        ))
+        return tuple(sorted((u.name, exp) for u, exp in self.base_form.factors))
 
     def is_compatible(
         self,
@@ -1143,10 +1128,7 @@ class Unit:
             # 0.820 us each. Equal raw bags normalize to equal bags, so the
             # raw comparison is a sound short-circuit; normalization runs
             # only when the raw bags differ.
-            and (
-                self.aliases == other.aliases
-                or self._norm(self.aliases) == self._norm(other.aliases)
-            )
+            and (self.aliases == other.aliases or self._norm(self.aliases) == self._norm(other.aliases))
         )
 
     def __hash__(self):
@@ -1193,8 +1175,7 @@ class Unit:
         # Check for array-like inputs
         _np = _get_numpy()
         if _np is not None and (
-            isinstance(quantity, _np.ndarray)
-            or (isinstance(quantity, (list, tuple)) and len(quantity) > 0)
+            isinstance(quantity, _np.ndarray) or (isinstance(quantity, (list, tuple)) and len(quantity) > 0)
         ):
             return NumberArray(quantities=quantity, unit=self, uncertainty=uncertainty)
 
@@ -1204,6 +1185,7 @@ class Unit:
 # =====================================================================
 # RebasedUnit
 # =====================================================================
+
 
 @dataclass(frozen=True)
 class RebasedUnit:
@@ -1234,6 +1216,7 @@ class RebasedUnit:
     >>> rebased.name
     'statcoulomb'
     """
+
     original: 'Unit'
     rebased_dimension: Dimension
     basis_transform: 'ucon.basis.BasisTransform | ucon.basis.transforms.ConstantBoundBasisTransform'
@@ -1252,6 +1235,7 @@ class RebasedUnit:
 # =====================================================================
 # UnitFactor
 # =====================================================================
+
 
 @dataclass(frozen=True)
 class UnitFactor:
@@ -1344,6 +1328,7 @@ class UnitFactor:
 # UnitProduct
 # =====================================================================
 
+
 class UnitProduct:
     """
     Represents a product or quotient of Units.
@@ -1426,15 +1411,17 @@ class UnitProduct:
             if not isinstance(key, UnitProduct):
                 if isinstance(key, Unit) and not isinstance(key, UnitFactor):
                     key = UnitFactor(key, Scale.one)
-                if isinstance(key, UnitFactor) \
-                        and (key.dimension != NONE or key.name not in _UNITY_NAMES) \
-                        and abs(exp) > 1e-12:
+                if (
+                    isinstance(key, UnitFactor)
+                    and (key.dimension != NONE or key.name not in _UNITY_NAMES)
+                    and abs(exp) > 1e-12
+                ):
                     self.factors = {key: exp}
                     # canonical_scale must be 1.0 when factors is non-empty
                     # (canonical-form invariant); seed values are not absorbed
                     # into surviving factors.
                     self.canonical_scale = canonical_scale
-                    self.dimension = key.dimension ** exp
+                    self.dimension = key.dimension**exp
                     if exp == 1 and key.unit.default_kind is not None:
                         self.default_kind = key.unit.default_kind
                     return
@@ -1449,14 +1436,18 @@ class UnitProduct:
                     k0 = UnitFactor(k0, Scale.one)
                 if isinstance(k1, Unit) and not isinstance(k1, UnitFactor):
                     k1 = UnitFactor(k1, Scale.one)
-                if (isinstance(k0, UnitFactor) and isinstance(k1, UnitFactor)
-                        and (k0.dimension != NONE or k0.name not in _UNITY_NAMES)
-                        and (k1.dimension != NONE or k1.name not in _UNITY_NAMES)
-                        and abs(e0) > 1e-12 and abs(e1) > 1e-12
-                        and k0 != k1):
+                if (
+                    isinstance(k0, UnitFactor)
+                    and isinstance(k1, UnitFactor)
+                    and (k0.dimension != NONE or k0.name not in _UNITY_NAMES)
+                    and (k1.dimension != NONE or k1.name not in _UNITY_NAMES)
+                    and abs(e0) > 1e-12
+                    and abs(e1) > 1e-12
+                    and k0 != k1
+                ):
                     self.factors = {k0: e0, k1: e1}
                     self.canonical_scale = canonical_scale
-                    self.dimension = (k0.dimension ** e0) * (k1.dimension ** e1)
+                    self.dimension = (k0.dimension**e0) * (k1.dimension**e1)
                     return
 
         merged: dict[UnitFactor, float] = {}
@@ -1475,7 +1466,7 @@ class UnitProduct:
         # -----------------------------------------------------
         def merge_fu(fu: UnitFactor, exponent: float):
             for existing in merged:
-                if existing == fu:     # UnitFactor.__eq__ handles scale & unit compare
+                if existing == fu:  # UnitFactor.__eq__ handles scale & unit compare
                     merged[existing] += exponent
                     return
             merged[fu] = merged.get(fu, 0.0) + exponent
@@ -1498,7 +1489,7 @@ class UnitProduct:
                 # is always present; direct attribute access suffices.
                 inner_residual = key.canonical_scale
                 if inner_residual != 1.0:
-                    inherited_residual *= inner_residual ** exp
+                    inherited_residual *= inner_residual**exp
             else:
                 merge_fu(to_factored(key), exp)
 
@@ -1523,7 +1514,7 @@ class UnitProduct:
                 # Keyed on identity, not on anonymity: #307 named the canonical
                 # unity ``one``, so "unnamed" stopped being a usable proxy for
                 # "is the identity".
-                absorbed_dimensionless_scale *= fu.scale.value.evaluated ** exp
+                absorbed_dimensionless_scale *= fu.scale.value.evaluated**exp
                 continue
             simplified[fu] = exp
 
@@ -1563,7 +1554,7 @@ class UnitProduct:
                 # Compute the scale contribution from this cancelled group
                 # Each factor contributes: factor.scale.value.evaluated ** exponent
                 for fu, exp in bucket.items():
-                    residual_scale_factor *= fu.scale.value.evaluated ** exp
+                    residual_scale_factor *= fu.scale.value.evaluated**exp
                 continue
 
             # 4B — Only one scale variant → preserve exactly
@@ -1586,7 +1577,7 @@ class UnitProduct:
                 if fu is not first_fu:
                     # This factor is being absorbed; its scale contribution
                     # relative to first_fu needs to be captured
-                    residual_scale_factor *= fu.scale.value.evaluated ** exp
+                    residual_scale_factor *= fu.scale.value.evaluated**exp
 
         self.factors = final
 
@@ -1602,10 +1593,7 @@ class UnitProduct:
         #     enables idempotence (``UnitProduct(u.factors,
         #     u.canonical_scale) == u``).
         self.canonical_scale = (
-            residual_scale_factor
-            * inherited_residual
-            * absorbed_dimensionless_scale
-            * canonical_scale
+            residual_scale_factor * inherited_residual * absorbed_dimensionless_scale * canonical_scale
         )
 
         # -----------------------------------------------------
@@ -1715,7 +1703,7 @@ class UnitProduct:
 
         result = getattr(self, 'canonical_scale', 1.0)
         for factor, power in self.factors.items():
-            result *= factor.scale.value.evaluated ** power
+            result *= factor.scale.value.evaluated**power
 
         self._fold_scale_cache = result
         return result
@@ -1737,14 +1725,14 @@ class UnitProduct:
         prefactor = getattr(self, 'canonical_scale', 1.0)
 
         for uf, exp in self.factors.items():
-            prefactor *= uf.scale.value.evaluated ** exp
+            prefactor *= uf.scale.value.evaluated**exp
 
             bf = uf.unit.base_form
             if bf is None:
                 # No base_form — treat unit as its own base
                 base_factors[uf.unit] = base_factors.get(uf.unit, 0.0) + exp
             else:
-                prefactor *= bf.prefactor ** exp
+                prefactor *= bf.prefactor**exp
                 for base_unit, base_exp in bf.factors:
                     base_factors[base_unit] = base_factors.get(base_unit, 0.0) + base_exp * exp
 
@@ -1782,9 +1770,7 @@ class UnitProduct:
             else:
                 for base_u, base_exp in bf.factors:
                     accumulated[base_u.name] = accumulated.get(base_u.name, 0.0) + base_exp * exp
-        return tuple(sorted(
-            (name, exp) for name, exp in accumulated.items() if abs(exp) > 1e-12
-        ))
+        return tuple(sorted((name, exp) for name, exp in accumulated.items() if abs(exp) > 1e-12))
 
     # ------------- Helpers ---------------------------------------------------
 
@@ -1958,9 +1944,7 @@ class UnitProduct:
             # Here, the tuple comparison will invoke UnitFactor.__eq__(Unit)
             # on the key when factors are keyed by UnitFactor.
             return (
-                self.canonical_scale == 1.0
-                and len(self.factors) == 1
-                and list(self.factors.items()) == [(other, 1.0)]
+                self.canonical_scale == 1.0 and len(self.factors) == 1 and list(self.factors.items()) == [(other, 1.0)]
             )
         return (
             isinstance(other, UnitProduct)
@@ -1986,10 +1970,12 @@ class UnitProduct:
         if cached is not None:
             return cached
 
-        h = hash((
-            tuple(sorted(self.factors.items(), key=lambda x: x[0].name)),
-            self.canonical_scale,
-        ))
+        h = hash(
+            (
+                tuple(sorted(self.factors.items(), key=lambda x: x[0].name)),
+                self.canonical_scale,
+            )
+        )
         self.__dict__['_hash_cache'] = h
         return h
 
@@ -2020,8 +2006,7 @@ class UnitProduct:
         # Check for array-like inputs
         _np = _get_numpy()
         if _np is not None and (
-            isinstance(quantity, _np.ndarray)
-            or (isinstance(quantity, (list, tuple)) and len(quantity) > 0)
+            isinstance(quantity, _np.ndarray) or (isinstance(quantity, (list, tuple)) and len(quantity) > 0)
         ):
             return NumberArray(quantities=quantity, unit=self, uncertainty=uncertainty)
 
@@ -2135,6 +2120,7 @@ class Number:
         >>> length
         <1.234 ± 0.005 m>
     """
+
     quantity: Union[float, int] = 1.0
     unit: Union[Unit, UnitProduct] = None
     uncertainty: Union[float, None] = None
@@ -2219,10 +2205,10 @@ class Number:
         if isinstance(self.unit, UnitProduct):
             result = self.quantity * getattr(self.unit, 'canonical_scale', 1.0)
             for uf, exp in self.unit.factors.items():
-                result *= uf.scale.value.evaluated ** exp
+                result *= uf.scale.value.evaluated**exp
                 bf = uf.unit.base_form
                 if bf is not None:
-                    result *= bf.prefactor ** exp
+                    result *= bf.prefactor**exp
             return result
         bf = self.unit.base_form
         if bf is not None:
@@ -2304,13 +2290,12 @@ class Number:
         >>> joule(1).in_base_form  # joule has a non-trivial base_form
         False
         """
+
         def _is_leaf(u: 'Unit') -> bool:
             bf = u.base_form
             if bf is None:
                 return True
-            return (len(bf.factors) == 1
-                    and bf.factors[0][0] is u
-                    and abs(bf.factors[0][1] - 1.0) < 1e-12)
+            return len(bf.factors) == 1 and bf.factors[0][0] is u and abs(bf.factors[0][1] - 1.0) < 1e-12
 
         if isinstance(self.unit, UnitProduct):
             if getattr(self.unit, 'canonical_scale', 1.0) != 1.0:
@@ -2379,9 +2364,7 @@ class Number:
             if bf is None:
                 return {UnitFactor(unit, Scale.one): 1.0}
             # Self-referential coherent base (e.g., kilogram -> kilogram^1)
-            if (len(bf.factors) == 1
-                    and bf.factors[0][0] is unit
-                    and abs(bf.factors[0][1] - 1.0) < 1e-12):
+            if len(bf.factors) == 1 and bf.factors[0][0] is unit and abs(bf.factors[0][1] - 1.0) < 1e-12:
                 return {UnitFactor(unit, Scale.one): 1.0}
             out: dict = {}
             for base_unit, base_exp in bf.factors:
@@ -2470,10 +2453,7 @@ class Number:
             return self.unit.dimension == other.unit.dimension
         if isinstance(other, (Unit, UnitProduct)):
             return self.unit.dimension == other.dimension
-        raise TypeError(
-            f"same_dimension_as expects Number, Unit, or UnitProduct; "
-            f"got {type(other).__name__}"
-        )
+        raise TypeError(f"same_dimension_as expects Number, Unit, or UnitProduct; got {type(other).__name__}")
 
     def simplify(self) -> 'Number':
         """Return a new Number expressed in base scale (Scale.one).
@@ -2494,8 +2474,7 @@ class Number:
         """
         if not isinstance(self.unit, UnitProduct):
             # Plain Unit already has no scale
-            return Number(quantity=self.quantity, unit=self.unit,
-                          uncertainty=self.uncertainty)._carry(self.aspects)
+            return Number(quantity=self.quantity, unit=self.unit, uncertainty=self.uncertainty)._carry(self.aspects)
 
         # Compute the combined scale factor
         scale_factor = self.unit.fold_scale()
@@ -2625,8 +2604,7 @@ class Number:
             ctx = _sys_active_var.get()
             if ctx is None:
                 raise RuntimeError(
-                    "No active UnitSystem. This usually means Number.to() "
-                    "was called before 'import ucon' completed."
+                    "No active UnitSystem. This usually means Number.to() was called before 'import ucon' completed."
                 )
             system = ctx.system
 
@@ -2669,18 +2647,22 @@ class Number:
             conversion_map, _license = graph.convert_with_license(src=src_unit, dst=dst_unit)
             converted = conversion_map(self.quantity)
             new_unc = None
-            if self.uncertainty is not None or (
-                propagate_factor_uncertainty and conversion_map.rel_uncertainty > 0
-            ):
-                dy_meas = abs(conversion_map.derivative(self.quantity)) * self.uncertainty \
-                          if self.uncertainty is not None else 0.0
-                dy_factor = abs(converted) * conversion_map.rel_uncertainty \
-                            if propagate_factor_uncertainty else 0.0
+            if self.uncertainty is not None or (propagate_factor_uncertainty and conversion_map.rel_uncertainty > 0):
+                dy_meas = (
+                    abs(conversion_map.derivative(self.quantity)) * self.uncertainty
+                    if self.uncertainty is not None
+                    else 0.0
+                )
+                dy_factor = abs(converted) * conversion_map.rel_uncertainty if propagate_factor_uncertainty else 0.0
                 new_unc = math.sqrt(dy_meas**2 + dy_factor**2)
                 if new_unc == 0.0:
                     new_unc = None
-            return Number(quantity=converted, unit=target, uncertainty=new_unc,
-                          kind=self._arrival_kind(target, license=_license, claim=kind))._carry(self._claimed_aspects(aspect, target, graph))
+            return Number(
+                quantity=converted,
+                unit=target,
+                uncertainty=new_unc,
+                kind=self._arrival_kind(target, license=_license, claim=kind),
+            )._carry(self._claimed_aspects(aspect, target, graph))
 
         # --- General path: wrap into UnitProducts ---
         src = self.unit if isinstance(self.unit, UnitProduct) else UnitProduct.from_unit(self.unit)
@@ -2693,9 +2675,12 @@ class Number:
             new_uncertainty = None
             if self.uncertainty is not None:
                 new_uncertainty = self.uncertainty * abs(factor)
-            return Number(quantity=self.quantity * factor, unit=target,
-                          uncertainty=new_uncertainty,
-                          kind=self._arrival_kind(target, license=_license, claim=kind))._carry(self._claimed_aspects(aspect, target, graph))
+            return Number(
+                quantity=self.quantity * factor,
+                unit=target,
+                uncertainty=new_uncertainty,
+                kind=self._arrival_kind(target, license=_license, claim=kind),
+            )._carry(self._claimed_aspects(aspect, target, graph))
 
         # Pass raw Units to graph.convert() when possible, so the graph
         # can use _convert_units() which handles cross-basis via rebased units.
@@ -2729,27 +2714,29 @@ class Number:
         src_residual = getattr(src, 'canonical_scale', 1.0)
         dst_residual = getattr(dst, 'canonical_scale', 1.0)
         if src_residual != 1.0 or dst_residual != 1.0:
-            converted_quantity *= (src_residual / dst_residual)
+            converted_quantity *= src_residual / dst_residual
 
         # Propagate uncertainty through conversion using derivative
         new_uncertainty = None
-        if self.uncertainty is not None or (
-            propagate_factor_uncertainty and conversion_map.rel_uncertainty > 0
-        ):
+        if self.uncertainty is not None or (propagate_factor_uncertainty and conversion_map.rel_uncertainty > 0):
             derivative = abs(conversion_map.derivative(self.quantity))
             # Also apply residual scale to uncertainty
             if src_residual != 1.0 or dst_residual != 1.0:
                 derivative *= abs(src_residual / dst_residual)
             dy_meas = derivative * self.uncertainty if self.uncertainty is not None else 0.0
-            dy_factor = abs(converted_quantity) * conversion_map.rel_uncertainty \
-                        if propagate_factor_uncertainty else 0.0
+            dy_factor = (
+                abs(converted_quantity) * conversion_map.rel_uncertainty if propagate_factor_uncertainty else 0.0
+            )
             new_uncertainty = math.sqrt(dy_meas**2 + dy_factor**2)
             if new_uncertainty == 0.0:
                 new_uncertainty = None
 
-        return Number(quantity=converted_quantity, unit=target,
-                      uncertainty=new_uncertainty,
-                      kind=self._arrival_kind(target, license=_license, claim=kind))._carry(self._claimed_aspects(aspect, target, graph))
+        return Number(
+            quantity=converted_quantity,
+            unit=target,
+            uncertainty=new_uncertainty,
+            kind=self._arrival_kind(target, license=_license, claim=kind),
+        )._carry(self._claimed_aspects(aspect, target, graph))
 
     def _arrival_kind(
         self,
@@ -2836,16 +2823,12 @@ class Number:
             if not lattice.is_descendant(self.kind, claimed):
                 # Not an ancestor: a sibling, a strengthening, or a disjoint
                 # root. None is implied by the current kind.
-                raise KindClaimRefused(
-                    current=self.kind, claimed=claimed, unit=target_unit
-                )
+                raise KindClaimRefused(current=self.kind, claimed=claimed, unit=target_unit)
             if claimed.join_policy is not JoinPolicy.LCA:
                 # Weakening, but the ancestor declines to stand for its
                 # children -- ``energy`` refusing to absorb ``torque`` is the
                 # catalog saying the generalization is not sound.
-                raise KindClaimRefused(
-                    current=self.kind, claimed=claimed, unit=target_unit
-                )
+                raise KindClaimRefused(current=self.kind, claimed=claimed, unit=target_unit)
             return claimed
 
         declared = getattr(target_unit, "default_kind", None)
@@ -2856,8 +2839,7 @@ class Number:
             # still fits the result's dimension: a cross-dimensional
             # conversion (E = h·f) leaves the old fiber's kind behind rather
             # than carrying `periodic_frequency` onto a joule.
-            if (self.kind is not None and target_dim is not None
-                    and self.kind.dimension != target_dim):
+            if self.kind is not None and target_dim is not None and self.kind.dimension != target_dim:
                 return None
             return self.kind
 
@@ -2930,8 +2912,7 @@ class Number:
                 continue
             if forest is None:
                 raise AspectNotApplicable(
-                    f"Cannot resolve aspect name {c!r}: no aspect forest is "
-                    f"loaded on the conversion graph."
+                    f"Cannot resolve aspect name {c!r}: no aspect forest is loaded on the conversion graph."
                 )
             # ``AspectForest.get`` raises ``AspectError`` for an unknown
             # name, carrying the name it could not resolve; propagated rather
@@ -2962,11 +2943,8 @@ class Number:
                 continue
             if held == claimed:
                 continue
-            if claimed not in ancestors_of(held) or \
-                    claimed.join_policy is not JoinPolicy.LCA:
-                raise AspectClaimRefused(
-                    current=held, claimed=claimed, unit=target_unit
-                )
+            if claimed not in ancestors_of(held) or claimed.join_policy is not JoinPolicy.LCA:
+                raise AspectClaimRefused(current=held, claimed=claimed, unit=target_unit)
             result.discard(held)
             result.add(claimed)
         return frozenset(result)
@@ -3031,7 +3009,8 @@ class Number:
             return frozenset()
         ctx = _sys_active_var.get()
         return resolve_add_aspects(
-            self.aspects, other.aspects,
+            self.aspects,
+            other.aspects,
             strict=(ctx is not None and ctx.strict),
             warn=(ctx is not None),
             op=op,
@@ -3086,10 +3065,10 @@ class Number:
             # permissive: warn, return None (no kind to inherit for mul)
             if _sys_active_var.get() is not None:
                 import warnings
+
                 present = self.kind or other.kind
                 warnings.warn(
-                    f"{op} kinded ({present.name!r}) and unkinded "
-                    f"Numbers; kind=None assumed",
+                    f"{op} kinded ({present.name!r}) and unkinded Numbers; kind=None assumed",
                     stacklevel=3,
                 )
             return None
@@ -3158,9 +3137,9 @@ class Number:
             result_kind = self.kind or other.kind
             if _sys_active_var.get() is not None:
                 import warnings
+
                 warnings.warn(
-                    f"Adding kinded ({result_kind.name!r}) and unkinded "
-                    f"Numbers; kind={result_kind.name!r} assumed",
+                    f"Adding kinded ({result_kind.name!r}) and unkinded Numbers; kind={result_kind.name!r} assumed",
                     stacklevel=3,
                 )
             return result_kind
@@ -3320,8 +3299,7 @@ class Number:
         """
         if self.unit.dimension != other.unit.dimension:
             raise TypeError(
-                f"Cannot compare Numbers with different dimensions: "
-                f"{self.unit.dimension} vs {other.unit.dimension}"
+                f"Cannot compare Numbers with different dimensions: {self.unit.dimension} vs {other.unit.dimension}"
             )
 
         self._require_orderable_kind(other)
@@ -3399,9 +3377,7 @@ class Number:
         factors is; one unnormalizable factor taints the product.
         """
         if isinstance(unit, UnitProduct):
-            return all(
-                uf.unit.base_form is not None for uf in unit.factors
-            )
+            return all(uf.unit.base_form is not None for uf in unit.factors)
         return unit.base_form is not None
 
     def _require_normalizable(self, other: 'Number', operation: str) -> None:
@@ -3415,13 +3391,9 @@ class Number:
         """
         if self.unit == other.unit:
             return
-        if self._is_algebraically_normalizable(
-            self.unit
-        ) and self._is_algebraically_normalizable(other.unit):
+        if self._is_algebraically_normalizable(self.unit) and self._is_algebraically_normalizable(other.unit):
             return
-        raise UnitsNotNormalizable(
-            left=self.unit, right=other.unit, operation=operation
-        )
+        raise UnitsNotNormalizable(left=self.unit, right=other.unit, operation=operation)
 
     def _require_scalar_scaling(self, operation: str) -> None:
         """Refuse a scalar ``*`` / ``/`` on a level or a point (#340).
@@ -3507,16 +3479,10 @@ class Number:
         if not target or not source:
             # A zero normalization factor means a malformed unit definition;
             # refusing beats dividing by zero or combining unscaled.
-            raise UnitsNotNormalizable(
-                left=self.unit, right=other.unit, operation="combine"
-            )
+            raise UnitsNotNormalizable(left=self.unit, right=other.unit, operation="combine")
 
         factor = source / target
-        uncertainty = (
-            other.uncertainty * abs(factor)
-            if other.uncertainty is not None
-            else None
-        )
+        uncertainty = other.uncertainty * abs(factor) if other.uncertainty is not None else None
         return other.quantity * factor, uncertainty
 
     def __add__(self, other: 'Number') -> 'Number':
@@ -3537,8 +3503,7 @@ class Number:
         # Dimensions must match for addition
         if self.unit.dimension != other.unit.dimension:
             raise TypeError(
-                f"Cannot add Numbers with different dimensions: "
-                f"{self.unit.dimension} vs {other.unit.dimension}"
+                f"Cannot add Numbers with different dimensions: {self.unit.dimension} vs {other.unit.dimension}"
             )
 
         # Refuse before kind/aspect dispatch: those can warn or mutate
@@ -3585,8 +3550,7 @@ class Number:
         # Dimensions must match for subtraction
         if self.unit.dimension != other.unit.dimension:
             raise TypeError(
-                f"Cannot subtract Numbers with different dimensions: "
-                f"{self.unit.dimension} vs {other.unit.dimension}"
+                f"Cannot subtract Numbers with different dimensions: {self.unit.dimension} vs {other.unit.dimension}"
             )
 
         # Refuse before kind/aspect dispatch, as in __add__.
@@ -3656,22 +3620,28 @@ class Number:
             den = other._canonical_magnitude
             result = num / den
             result_kind = self._resolve_truediv_kind(other)
-            return Number(quantity=result, unit=UnitProduct({}),
-                          uncertainty=compute_uncertainty(result),
-                          kind=result_kind,
-                          )._carry(self._resolve_mul_aspects(other, op="Dividing"))
+            return Number(
+                quantity=result,
+                unit=UnitProduct({}),
+                uncertainty=compute_uncertainty(result),
+                kind=result_kind,
+            )._carry(self._resolve_mul_aspects(other, op="Dividing"))
 
         # --- Case 2: Dimensionful result -----------------------------------
         # For "real" physical results like g/mL, m/s², etc., preserve the
         # user's chosen unit scales symbolically. Only divide the raw quantities.
         new_quantity = self.quantity / other.quantity
         result_aspects = self._resolve_mul_aspects(other, op="Dividing")
-        return Number(quantity=new_quantity, unit=unit_quot,
-                      uncertainty=compute_uncertainty(new_quantity),
-                      kind=self._resolve_mul_kind(
-                          other, op="Dividing", operation=Operation.DIVIDE,
-                      ),
-                      )._carry(result_aspects)
+        return Number(
+            quantity=new_quantity,
+            unit=unit_quot,
+            uncertainty=compute_uncertainty(new_quantity),
+            kind=self._resolve_mul_kind(
+                other,
+                op="Dividing",
+                operation=Operation.DIVIDE,
+            ),
+        )._carry(result_aspects)
 
     def __eq__(self, other: _Quantifiable) -> bool:
         """Compare two quantities, normalizing for scale.
@@ -3695,9 +3665,7 @@ class Number:
             equality or inequality that cannot be determined.
         """
         if not isinstance(other, (Number, Ratio)):
-            raise TypeError(
-                f"Cannot compare Number to non-Number/Ratio type: {type(other)}"
-            )
+            raise TypeError(f"Cannot compare Number to non-Number/Ratio type: {type(other)}")
 
         # If comparing with a Ratio, evaluate it to a Number
         if isinstance(other, Ratio):
@@ -3842,8 +3810,8 @@ class Number:
         >>> v ** 2
         <9 m²/s²>
         """
-        new_quantity = self.quantity ** power
-        new_unit = self.unit ** power
+        new_quantity = self.quantity**power
+        new_unit = self.unit**power
 
         # Uncertainty propagation: δ(x^n) = |n| * x^(n-1) * δx = |n| * (x^n / x) * δx
         new_uncertainty = None
@@ -3889,6 +3857,7 @@ class Ratio:
         >>> ratio.evaluate()
         <2.5 m/s>
     """
+
     def __init__(self, numerator: Number = None, denominator: Number = None):
         self.numerator = numerator if numerator is not None else Number()
         self.denominator = denominator if denominator is not None else Number()
@@ -3911,13 +3880,11 @@ class Ratio:
         unit = self.numerator.unit / self.denominator.unit
 
         # Dimensionless result: fold all scale factors into magnitude
-        result_aspects = self.numerator._resolve_mul_aspects(
-            self.denominator, op="Dividing")
+        result_aspects = self.numerator._resolve_mul_aspects(self.denominator, op="Dividing")
         if not unit.dimension:
             num = self.numerator._canonical_magnitude
             den = self.denominator._canonical_magnitude
-            return Number(quantity=num / den,
-                          unit=UnitProduct({}))._carry(result_aspects)
+            return Number(quantity=num / den, unit=UnitProduct({}))._carry(result_aspects)
 
         # Dimensionful result: preserve user's chosen scales symbolically
         numeric = self.numerator.quantity / self.denominator.quantity
@@ -3971,10 +3938,7 @@ _unit_div_cache: dict[tuple, 'UnitProduct'] = {}
 def _require_numpy() -> None:
     """Raise ImportError if numpy is not available."""
     if _get_numpy() is None:
-        raise ImportError(
-            "NumPy is required for NumberArray. "
-            "Install with: pip install ucon[numpy]"
-        )
+        raise ImportError("NumPy is required for NumberArray. Install with: pip install ucon[numpy]")
 
 
 class NumberArray:
@@ -4173,8 +4137,7 @@ class NumberArray:
             result_unit = self._unit * other.unit
 
             new_unc = self._propagate_mul_uncertainty(
-                self._quantities, self._uncertainty,
-                other.quantity, other.uncertainty
+                self._quantities, self._uncertainty, other.quantity, other.uncertainty
             )
             return NumberArray(quantities=result_q, unit=result_unit, uncertainty=new_unc)
 
@@ -4183,9 +4146,7 @@ class NumberArray:
             try:
                 result_q = self._quantities * other._quantities
             except ValueError as e:
-                raise ValueError(
-                    f"Shapes {self.shape} and {other.shape} are not broadcast-compatible"
-                ) from e
+                raise ValueError(f"Shapes {self.shape} and {other.shape} are not broadcast-compatible") from e
 
             # Cache unit multiplication (expensive due to UnitProduct.__init__)
             unit_key = (self._unit, other._unit)
@@ -4196,8 +4157,7 @@ class NumberArray:
                 _unit_mul_cache[unit_key] = result_unit
 
             new_unc = self._propagate_mul_uncertainty(
-                self._quantities, self._uncertainty,
-                other._quantities, other._uncertainty
+                self._quantities, self._uncertainty, other._quantities, other._uncertainty
             )
             return NumberArray(quantities=result_q, unit=result_unit, uncertainty=new_unc)
 
@@ -4224,8 +4184,7 @@ class NumberArray:
             result_unit = self._unit / other.unit
 
             new_unc = self._propagate_div_uncertainty(
-                self._quantities, self._uncertainty,
-                other.quantity, other.uncertainty
+                self._quantities, self._uncertainty, other.quantity, other.uncertainty
             )
             return NumberArray(quantities=result_q, unit=result_unit, uncertainty=new_unc)
 
@@ -4234,9 +4193,7 @@ class NumberArray:
             try:
                 result_q = self._quantities / other._quantities
             except ValueError as e:
-                raise ValueError(
-                    f"Shapes {self.shape} and {other.shape} are not broadcast-compatible"
-                ) from e
+                raise ValueError(f"Shapes {self.shape} and {other.shape} are not broadcast-compatible") from e
 
             # Cache unit division (expensive due to UnitProduct.__init__)
             unit_key = (self._unit, other._unit)
@@ -4247,8 +4204,7 @@ class NumberArray:
                 _unit_div_cache[unit_key] = result_unit
 
             new_unc = self._propagate_div_uncertainty(
-                self._quantities, self._uncertainty,
-                other._quantities, other._uncertainty
+                self._quantities, self._uncertainty, other._quantities, other._uncertainty
             )
             return NumberArray(quantities=result_q, unit=result_unit, uncertainty=new_unc)
 
@@ -4262,11 +4218,7 @@ class NumberArray:
             new_unc = None
             if self._uncertainty is not None:
                 # For c = a/x, δc = |c| * |δx/x|
-                rel_unc = _np.where(
-                    self._quantities != 0,
-                    _np.abs(self._uncertainty / self._quantities),
-                    0
-                )
+                rel_unc = _np.where(self._quantities != 0, _np.abs(self._uncertainty / self._quantities), 0)
                 new_unc = _np.abs(result_q) * rel_unc
 
             # Unit is 1/self.unit
@@ -4280,9 +4232,7 @@ class NumberArray:
         if isinstance(other, Number):
             self._check_same_unit(other.unit)
             result_q = self._quantities + other.quantity
-            new_unc = self._propagate_add_uncertainty(
-                self._uncertainty, other.uncertainty
-            )
+            new_unc = self._propagate_add_uncertainty(self._uncertainty, other.uncertainty)
             return NumberArray(quantities=result_q, unit=self._unit, uncertainty=new_unc)
 
         if isinstance(other, NumberArray):
@@ -4291,13 +4241,9 @@ class NumberArray:
             try:
                 result_q = self._quantities + other._quantities
             except ValueError as e:
-                raise ValueError(
-                    f"Shapes {self.shape} and {other.shape} are not broadcast-compatible"
-                ) from e
+                raise ValueError(f"Shapes {self.shape} and {other.shape} are not broadcast-compatible") from e
 
-            new_unc = self._propagate_add_uncertainty(
-                self._uncertainty, other._uncertainty
-            )
+            new_unc = self._propagate_add_uncertainty(self._uncertainty, other._uncertainty)
             return NumberArray(quantities=result_q, unit=self._unit, uncertainty=new_unc)
 
         return NotImplemented
@@ -4311,9 +4257,7 @@ class NumberArray:
         if isinstance(other, Number):
             self._check_same_unit(other.unit)
             result_q = self._quantities - other.quantity
-            new_unc = self._propagate_add_uncertainty(
-                self._uncertainty, other.uncertainty
-            )
+            new_unc = self._propagate_add_uncertainty(self._uncertainty, other.uncertainty)
             return NumberArray(quantities=result_q, unit=self._unit, uncertainty=new_unc)
 
         if isinstance(other, NumberArray):
@@ -4322,13 +4266,9 @@ class NumberArray:
             try:
                 result_q = self._quantities - other._quantities
             except ValueError as e:
-                raise ValueError(
-                    f"Shapes {self.shape} and {other.shape} are not broadcast-compatible"
-                ) from e
+                raise ValueError(f"Shapes {self.shape} and {other.shape} are not broadcast-compatible") from e
 
-            new_unc = self._propagate_add_uncertainty(
-                self._uncertainty, other._uncertainty
-            )
+            new_unc = self._propagate_add_uncertainty(self._uncertainty, other._uncertainty)
             return NumberArray(quantities=result_q, unit=self._unit, uncertainty=new_unc)
 
         return NotImplemented
@@ -4338,9 +4278,7 @@ class NumberArray:
         if isinstance(other, Number):
             self._check_same_unit(other.unit)
             result_q = other.quantity - self._quantities
-            new_unc = self._propagate_add_uncertainty(
-                other.uncertainty, self._uncertainty
-            )
+            new_unc = self._propagate_add_uncertainty(other.uncertainty, self._uncertainty)
             return NumberArray(quantities=result_q, unit=self._unit, uncertainty=new_unc)
 
         return NotImplemented
@@ -4358,9 +4296,11 @@ class NumberArray:
         return NumberArray(
             quantities=self._quantities.copy(),
             unit=self._unit,
-            uncertainty=self._uncertainty if isinstance(self._uncertainty, float)
-                        else self._uncertainty.copy() if self._uncertainty is not None
-                        else None,
+            uncertainty=self._uncertainty
+            if isinstance(self._uncertainty, float)
+            else self._uncertainty.copy()
+            if self._uncertainty is not None
+            else None,
         )
 
     def __abs__(self) -> 'NumberArray':
@@ -4451,8 +4391,7 @@ class NumberArray:
         """Raise ValueError if units don't match for addition/subtraction."""
         if self._unit != other_unit:
             raise ValueError(
-                f"Cannot add/subtract quantities with different units: "
-                f"{self._format_unit()} vs {other_unit}"
+                f"Cannot add/subtract quantities with different units: {self._format_unit()} vs {other_unit}"
             )
 
     def _propagate_mul_uncertainty(
@@ -4518,7 +4457,7 @@ class NumberArray:
             return ua
 
         # Quadrature addition
-        result = _np.sqrt(_np.asarray(ua)**2 + _np.asarray(ub)**2)
+        result = _np.sqrt(_np.asarray(ua) ** 2 + _np.asarray(ub) ** 2)
 
         # Return scalar if both inputs were scalar
         if isinstance(ua, float) and isinstance(ub, float):

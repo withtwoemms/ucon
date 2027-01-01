@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added local and CI quality gates for runtime formatting and style checks with
+  Ruff, plus a Pyright type-check target (`make check`) (#53).
 - **The ten SI prefixes `Scale` was missing** (#406, `ucon/core/_types.py`,
   `ucon/resolver.py`). `quetta`, `ronna`, `yotta`, `zetta` and `exa` above
   `peta`, and `atto`, `zepto`, `yocto`, `ronto` and `quecto` below `femto`.

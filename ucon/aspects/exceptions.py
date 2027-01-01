@@ -61,16 +61,10 @@ class AspectRefused(AspectError):
         self.right = right
         self.policy = policy
         if left is not None and right is not None:
-            detail = (
-                f"'{left.name}' and '{right.name}' cannot be reconciled "
-                f"under family '{family.name}'"
-            )
+            detail = f"'{left.name}' and '{right.name}' cannot be reconciled under family '{family.name}'"
         else:
             present = left if left is not None else right
-            detail = (
-                f"one operand carries '{present.name}' "
-                f"(family '{family.name}') and the other is silent"
-            )
+            detail = f"one operand carries '{present.name}' (family '{family.name}') and the other is silent"
         super().__init__(f"Aspect refusal: {detail}")
 
 

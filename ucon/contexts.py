@@ -25,6 +25,7 @@ Examples
 ...     print(f"{result.quantity:.3e} Hz")
 5.996e+14 Hz
 """
+
 from __future__ import annotations
 
 from contextlib import contextmanager
@@ -50,6 +51,7 @@ class ContextEdge:
     map : Map
         Conversion morphism from src to dst.
     """
+
     src: Union[Unit, UnitProduct]
     dst: Union[Unit, UnitProduct]
     map: Map
@@ -92,6 +94,7 @@ class ConversionContext:
         every currency against one base and BFS derives the cross-rates. One
         table, one date, one license.
     """
+
     name: str
     edges: tuple[ContextEdge, ...]
     description: str = ""
@@ -165,12 +168,13 @@ def _add_context_edge(graph, edge: ContextEdge, *, context=None) -> None:
 # Built-in contexts
 # ---------------------------------------------------------------------------
 
+
 def _build_spectroscopy() -> ConversionContext:
     """Build the spectroscopy context (c, h, hc relationships)."""
 
-    c = 299792458.0             # m/s (exact)
-    h = 6.62607015e-34          # J*s (exact)
-    hc = c * h                  # J*m
+    c = 299792458.0  # m/s (exact)
+    h = 6.62607015e-34  # J*s (exact)
+    hc = c * h  # J*m
 
     return ConversionContext(
         name="spectroscopy",

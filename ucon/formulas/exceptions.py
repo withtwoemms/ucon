@@ -60,10 +60,7 @@ class AmbiguousFormula(FormulaError):
         self.candidates = candidates
         self.distance = distance
         names = ", ".join(f.name for f in candidates)
-        super().__init__(
-            f"Ambiguous: {len(candidates)} formulas match at distance "
-            f"{distance}: {names}"
-        )
+        super().__init__(f"Ambiguous: {len(candidates)} formulas match at distance {distance}: {names}")
 
 
 class CollidingFormula(FormulaError):

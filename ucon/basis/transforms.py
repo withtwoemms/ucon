@@ -151,8 +151,7 @@ class BasisTransform:
         """
         if vector.basis != self.source:
             raise ValueError(
-                f"Vector is in basis '{vector.basis.name}' but transform "
-                f"expects basis '{self.source.name}'"
+                f"Vector is in basis '{vector.basis.name}' but transform expects basis '{self.source.name}'"
             )
 
         # Check for lossy projection (unless explicitly allowed)
@@ -199,8 +198,7 @@ class BasisTransform:
 
         # Augment matrix with identity: [A | I]
         aug: list[list[Fraction]] = [
-            [self.matrix[i][j] for j in range(n)]
-            + [Fraction(1) if i == j else Fraction(0) for j in range(n)]
+            [self.matrix[i][j] for j in range(n)] + [Fraction(1) if i == j else Fraction(0) for j in range(n)]
             for i in range(n)
         ]
 
@@ -214,10 +212,7 @@ class BasisTransform:
             aug[col], aug[max_row] = aug[max_row], aug[col]
 
             if aug[col][col] == 0:
-                raise ValueError(
-                    f"Singular matrix: {self.source.name} -> {self.target.name} "
-                    f"is not invertible"
-                )
+                raise ValueError(f"Singular matrix: {self.source.name} -> {self.target.name} is not invertible")
 
             # Eliminate below pivot
             for row in range(col + 1, n):
@@ -238,9 +233,7 @@ class BasisTransform:
                     aug[row][j] -= factor * aug[col][j]
 
         # Extract inverse from right half of augmented matrix
-        inv_matrix = tuple(
-            tuple(aug[i][n + j] for j in range(n)) for i in range(n)
-        )
+        inv_matrix = tuple(tuple(aug[i][n + j] for j in range(n)) for i in range(n))
 
         return BasisTransform(self.target, self.source, inv_matrix)
 
@@ -262,17 +255,11 @@ class BasisTransform:
         n_src = len(self.source)
         n_tgt = len(self.target)
 
-        inv_matrix: list[list[Fraction]] = [
-            [Fraction(0)] * n_src for _ in range(n_tgt)
-        ]
+        inv_matrix: list[list[Fraction]] = [[Fraction(0)] * n_src for _ in range(n_tgt)]
 
         for i in range(n_src):
             # Find which target component(s) this source maps to
-            non_zero = [
-                (j, self.matrix[i][j])
-                for j in range(n_tgt)
-                if self.matrix[i][j] != 0
-            ]
+            non_zero = [(j, self.matrix[i][j]) for j in range(n_tgt) if self.matrix[i][j] != 0]
 
             if len(non_zero) == 1 and non_zero[0][1] == 1:
                 # Clean 1-to-1 mapping: source[i] -> target[j]
@@ -336,10 +323,7 @@ class BasisTransform:
             An identity transform where source == target == basis.
         """
         n = len(basis)
-        matrix = tuple(
-            tuple(Fraction(1) if i == j else Fraction(0) for j in range(n))
-            for i in range(n)
-        )
+        matrix = tuple(tuple(Fraction(1) if i == j else Fraction(0) for j in range(n)) for i in range(n))
         return cls(basis, basis, matrix)
 
     @classmethod
@@ -403,10 +387,7 @@ class BasisTransform:
                     f"{extended.name!r}: parent component "
                     f"{parent_comp.name!r} is not present in target basis"
                 ) from exc
-            row = tuple(
-                Fraction(1) if k == j else Fraction(0)
-                for k in range(n_extended)
-            )
+            row = tuple(Fraction(1) if k == j else Fraction(0) for k in range(n_extended))
             rows.append(row)
 
         return cls(parent, extended, tuple(rows))
@@ -549,8 +530,7 @@ class ConstantBoundBasisTransform:
         """
         if vector.basis != self.source:
             raise ValueError(
-                f"Vector is in basis '{vector.basis.name}' but transform "
-                f"expects basis '{self.source.name}'"
+                f"Vector is in basis '{vector.basis.name}' but transform expects basis '{self.source.name}'"
             )
 
         # Check for lossy projection (unless explicitly allowed)
@@ -616,9 +596,7 @@ class ConstantBoundBasisTransform:
         n_tgt = len(self.target)
 
         # Start with zero matrix of shape (n_tgt, n_src)
-        inv: list[list[Fraction]] = [
-            [Fraction(0)] * n_src for _ in range(n_tgt)
-        ]
+        inv: list[list[Fraction]] = [[Fraction(0)] * n_src for _ in range(n_tgt)]
 
         # Build a set of source components that have bindings
         bound_src_indices: set[int] = set()
@@ -643,11 +621,7 @@ class ConstantBoundBasisTransform:
                 continue
 
             # Find which target component(s) this source maps to
-            non_zero = [
-                (j, self.matrix[i][j])
-                for j in range(n_tgt)
-                if self.matrix[i][j] != 0
-            ]
+            non_zero = [(j, self.matrix[i][j]) for j in range(n_tgt) if self.matrix[i][j] != 0]
 
             if len(non_zero) == 1 and non_zero[0][1] == 1:
                 # Clean 1-to-1 mapping: source[i] -> target[j] with coeff 1
@@ -682,10 +656,7 @@ class ConstantBoundBasisTransform:
                 source_component=self.target[primary_tgt_idx],
                 target_expression=Vector(
                     self.source,
-                    tuple(
-                        Fraction(1) if k == src_idx else Fraction(0)
-                        for k in range(len(self.source))
-                    ),
+                    tuple(Fraction(1) if k == src_idx else Fraction(0) for k in range(len(self.source))),
                 ),
                 constant_symbol=binding.constant_symbol,
                 exponent=-binding.exponent,  # Negate the exponent
@@ -745,15 +716,15 @@ SI_TO_CGS_ESU = BasisTransform(
     (
         # SI order: T, L, M, I, Θ, J, N, B
         # CGS_ESU order: L, M, T, Q
-        (Fraction(0), Fraction(0), Fraction(1), Fraction(0)),   # T -> T
-        (Fraction(1), Fraction(0), Fraction(0), Fraction(0)),   # L -> L
-        (Fraction(0), Fraction(1), Fraction(0), Fraction(0)),   # M -> M
+        (Fraction(0), Fraction(0), Fraction(1), Fraction(0)),  # T -> T
+        (Fraction(1), Fraction(0), Fraction(0), Fraction(0)),  # L -> L
+        (Fraction(0), Fraction(1), Fraction(0), Fraction(0)),  # M -> M
         # I -> T^(-1)·Q  (current = charge / time)
         (Fraction(0), Fraction(0), Fraction(-1), Fraction(1)),
-        (Fraction(0), Fraction(0), Fraction(0), Fraction(0)),   # Θ -> (not representable)
-        (Fraction(0), Fraction(0), Fraction(0), Fraction(0)),   # J -> (not representable)
-        (Fraction(0), Fraction(0), Fraction(0), Fraction(0)),   # N -> (not representable)
-        (Fraction(0), Fraction(0), Fraction(0), Fraction(0)),   # B -> (not representable)
+        (Fraction(0), Fraction(0), Fraction(0), Fraction(0)),  # Θ -> (not representable)
+        (Fraction(0), Fraction(0), Fraction(0), Fraction(0)),  # J -> (not representable)
+        (Fraction(0), Fraction(0), Fraction(0), Fraction(0)),  # N -> (not representable)
+        (Fraction(0), Fraction(0), Fraction(0), Fraction(0)),  # B -> (not representable)
     ),
 )
 """Transform from SI to CGS-ESU.
@@ -777,15 +748,15 @@ SI_TO_CGS_EMU = BasisTransform(
     (
         # SI order: T, L, M, I, Θ, J, N, B
         # CGS_EMU order: L, M, T, Φ
-        (Fraction(0), Fraction(0), Fraction(1), Fraction(0)),   # T -> T
-        (Fraction(1), Fraction(0), Fraction(0), Fraction(0)),   # L -> L
-        (Fraction(0), Fraction(1), Fraction(0), Fraction(0)),   # M -> M
+        (Fraction(0), Fraction(0), Fraction(1), Fraction(0)),  # T -> T
+        (Fraction(1), Fraction(0), Fraction(0), Fraction(0)),  # L -> L
+        (Fraction(0), Fraction(1), Fraction(0), Fraction(0)),  # M -> M
         # I -> Φ  (current is the fundamental EMU electromagnetic quantity)
         (Fraction(0), Fraction(0), Fraction(0), Fraction(1)),
-        (Fraction(0), Fraction(0), Fraction(0), Fraction(0)),   # Θ -> (not representable)
-        (Fraction(0), Fraction(0), Fraction(0), Fraction(0)),   # J -> (not representable)
-        (Fraction(0), Fraction(0), Fraction(0), Fraction(0)),   # N -> (not representable)
-        (Fraction(0), Fraction(0), Fraction(0), Fraction(0)),   # B -> (not representable)
+        (Fraction(0), Fraction(0), Fraction(0), Fraction(0)),  # Θ -> (not representable)
+        (Fraction(0), Fraction(0), Fraction(0), Fraction(0)),  # J -> (not representable)
+        (Fraction(0), Fraction(0), Fraction(0), Fraction(0)),  # N -> (not representable)
+        (Fraction(0), Fraction(0), Fraction(0), Fraction(0)),  # B -> (not representable)
     ),
 )
 """Transform from SI to CGS-EMU.
@@ -806,10 +777,10 @@ CGS_ESU_TO_CGS_EMU = BasisTransform(
     (
         # CGS_ESU order: L, M, T, Q
         # CGS_EMU order: L, M, T, Φ
-        (Fraction(1), Fraction(0), Fraction(0), Fraction(0)),   # L -> L
-        (Fraction(0), Fraction(1), Fraction(0), Fraction(0)),   # M -> M
-        (Fraction(0), Fraction(0), Fraction(1), Fraction(0)),   # T -> T
-        (Fraction(0), Fraction(0), Fraction(1), Fraction(1)),   # Q -> T + Φ  (charge = current × time)
+        (Fraction(1), Fraction(0), Fraction(0), Fraction(0)),  # L -> L
+        (Fraction(0), Fraction(1), Fraction(0), Fraction(0)),  # M -> M
+        (Fraction(0), Fraction(0), Fraction(1), Fraction(0)),  # T -> T
+        (Fraction(0), Fraction(0), Fraction(1), Fraction(1)),  # Q -> T + Φ  (charge = current × time)
     ),
 )
 """Transform from CGS-ESU to CGS-EMU.
@@ -825,9 +796,9 @@ CGS_EMU_TO_CGS_ESU = BasisTransform(
     (
         # CGS_EMU order: L, M, T, Φ
         # CGS_ESU order: L, M, T, Q
-        (Fraction(1), Fraction(0), Fraction(0), Fraction(0)),   # L -> L
-        (Fraction(0), Fraction(1), Fraction(0), Fraction(0)),   # M -> M
-        (Fraction(0), Fraction(0), Fraction(1), Fraction(0)),   # T -> T
+        (Fraction(1), Fraction(0), Fraction(0), Fraction(0)),  # L -> L
+        (Fraction(0), Fraction(1), Fraction(0), Fraction(0)),  # M -> M
+        (Fraction(0), Fraction(0), Fraction(1), Fraction(0)),  # T -> T
         (Fraction(0), Fraction(0), Fraction(-1), Fraction(1)),  # Φ -> -T + Q  (current = charge / time)
     ),
 )
@@ -895,12 +866,12 @@ SI_TO_NATURAL = ConstantBoundBasisTransform(
         # NATURAL order: E
         (Fraction(-1),),  # T → E⁻¹
         (Fraction(-1),),  # L → E⁻¹
-        (Fraction(1),),   # M → E
-        (Fraction(0),),   # I → 0 (not representable)
-        (Fraction(1),),   # Θ → E
-        (Fraction(0),),   # J → 0 (not representable)
-        (Fraction(0),),   # N → 0 (not representable)
-        (Fraction(0),),   # B → 0 (not representable)
+        (Fraction(1),),  # M → E
+        (Fraction(0),),  # I → 0 (not representable)
+        (Fraction(1),),  # Θ → E
+        (Fraction(0),),  # J → 0 (not representable)
+        (Fraction(0),),  # N → 0 (not representable)
+        (Fraction(0),),  # B → 0 (not representable)
     ),
     bindings=_NATURAL_BINDINGS,
 )
@@ -979,12 +950,12 @@ SI_TO_PLANCK = ConstantBoundBasisTransform(
         # PLANCK order: E
         (Fraction(-1),),  # T → E⁻¹
         (Fraction(-1),),  # L → E⁻¹
-        (Fraction(1),),   # M → E
-        (Fraction(0),),   # I → 0 (not representable)
-        (Fraction(1),),   # Θ → E
-        (Fraction(0),),   # J → 0 (not representable)
-        (Fraction(0),),   # N → 0 (not representable)
-        (Fraction(0),),   # B → 0 (not representable)
+        (Fraction(1),),  # M → E
+        (Fraction(0),),  # I → 0 (not representable)
+        (Fraction(1),),  # Θ → E
+        (Fraction(0),),  # J → 0 (not representable)
+        (Fraction(0),),  # N → 0 (not representable)
+        (Fraction(0),),  # B → 0 (not representable)
     ),
     bindings=_PLANCK_BINDINGS,
 )
@@ -1043,12 +1014,12 @@ SI_TO_ATOMIC = ConstantBoundBasisTransform(
         # ATOMIC order: E
         (Fraction(-1),),  # T → E⁻¹
         (Fraction(-1),),  # L → E⁻¹
-        (Fraction(1),),   # M → E
-        (Fraction(1),),   # I → E    (differs from Natural/Planck: charge is dimensionless)
-        (Fraction(0),),   # Θ → 0    (differs from Natural/Planck: k_B ≠ 1)
-        (Fraction(0),),   # J → 0 (not representable)
-        (Fraction(0),),   # N → 0 (not representable)
-        (Fraction(0),),   # B → 0 (not representable)
+        (Fraction(1),),  # M → E
+        (Fraction(1),),  # I → E    (differs from Natural/Planck: charge is dimensionless)
+        (Fraction(0),),  # Θ → 0    (differs from Natural/Planck: k_B ≠ 1)
+        (Fraction(0),),  # J → 0 (not representable)
+        (Fraction(0),),  # N → 0 (not representable)
+        (Fraction(0),),  # B → 0 (not representable)
     ),
     bindings=_ATOMIC_BINDINGS,
 )

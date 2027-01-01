@@ -18,6 +18,7 @@ Classes
 Default-graph lifecycle functions (``get_default_graph``,
 ``using_conversion_graph``) are defined in this module.
 """
+
 from __future__ import annotations
 
 import copy
@@ -74,16 +75,19 @@ __all__ = [
 
 class DimensionMismatch(Exception):
     """Raised when attempting to convert between incompatible dimensions."""
+
     pass
 
 
 class ConversionNotFound(Exception):
     """Raised when no conversion path exists between units."""
+
     pass
 
 
 class CyclicInconsistency(Exception):
     """Raised when adding an edge creates an inconsistent cycle."""
+
     pass
 
 
@@ -502,7 +506,7 @@ class Graph:
             self._name_registry_cs[unit.shorthand] = unit
 
         # Register aliases
-        for alias in (unit.aliases or ()):
+        for alias in unit.aliases or ():
             if alias:
                 self._name_registry[alias.lower()] = unit
                 self._name_registry_cs[alias] = unit
@@ -569,10 +573,7 @@ class Graph:
             to a node already registered in ``_unit_edges``.
         """
         if isinstance(unit, UnitProduct):
-            return all(
-                self.contains_unit_by_identity(factor.unit)
-                for factor in unit.factors
-            )
+            return all(self.contains_unit_by_identity(factor.unit) for factor in unit.factors)
         # Units that participate in plain Unit→Unit edges live in
         # ``_unit_edges`` (as both src and dst nodes are stored there),
         # keyed by their own ``dimension``. Scanning only that bucket
@@ -751,10 +752,7 @@ class Graph:
             # indistinguishable from the bare ``decibel``. What separates
             # them is that the referent is a watt — so the unit's own
             # dimension is the half of the test that does the work.
-            bare = all(
-                isinstance(m, ExpMap) and m.reference == 1.0
-                for m in exp_blockers
-            )
+            bare = all(isinstance(m, ExpMap) and m.reference == 1.0 for m in exp_blockers)
             if bare and not self._has_base_dimension(unit):
                 return 'gain'
             return 'level'
@@ -844,10 +842,7 @@ class Graph:
         # Validate requires
         missing = [r for r in package.requires if r not in self._loaded_packages]
         if missing:
-            raise PackageLoadError(
-                f"Package '{package.name}' requires packages not yet loaded: "
-                f"{', '.join(missing)}"
-            )
+            raise PackageLoadError(f"Package '{package.name}' requires packages not yet loaded: {', '.join(missing)}")
 
         new = self.copy()
 
@@ -885,9 +880,7 @@ class Graph:
         if package.aspects is not None and len(package.aspects) > 0:
             existing_forest = self._aspect_forest
             if existing_forest is not None and len(existing_forest) > 0:
-                new._aspect_forest = _AspectForest(
-                    list(existing_forest) + list(package.aspects)
-                )
+                new._aspect_forest = _AspectForest(list(existing_forest) + list(package.aspects))
             else:
                 new._aspect_forest = package.aspects
 
@@ -895,8 +888,7 @@ class Graph:
         # Pass the merged kind lattice so novel kinds defined by the
         # package can be resolved without requiring ambient registration.
         materialized_constants = tuple(
-            const_def.materialize(new, kind_lattice=new._kind_lattice)
-            for const_def in package.constants
+            const_def.materialize(new, kind_lattice=new._kind_lattice) for const_def in package.constants
         )
         new._package_constants = getattr(self, '_package_constants', ()) + materialized_constants
 
@@ -940,11 +932,7 @@ class Graph:
 
     def _has_direct_unit_edge(self, *, src: Unit, dst: Unit) -> bool:
         dim = src.dimension
-        return (
-            dim in self._unit_edges
-            and src in self._unit_edges[dim]
-            and dst in self._unit_edges[dim][src]
-        )
+        return dim in self._unit_edges and src in self._unit_edges[dim] and dst in self._unit_edges[dim][src]
 
     def _get_direct_unit_edge(self, *, src: Unit, dst: Unit) -> Map:
         return self._unit_edges[src.dimension][src][dst]
@@ -954,7 +942,7 @@ class Graph:
         # Sort by unit name for stable ordering
         items = sorted(
             ((f.unit.name, f.unit.dimension, f.scale, exp) for f, exp in product.factors.items()),
-            key=lambda x: (x[0], str(x[1]))
+            key=lambda x: (x[0], str(x[1])),
         )
         return tuple(items)
 
@@ -1218,9 +1206,7 @@ class Graph:
                 contexts=tuple(sorted(c for c in blocked if c)),
             )
 
-        raise ConversionNotFound(
-            f"No cross-dimensional path from {start} to {target}"
-        )
+        raise ConversionNotFound(f"No cross-dimensional path from {start} to {target}")
 
     def _product_from_key(self, key: tuple) -> UnitProduct | None:
         """Reconstruct a UnitProduct from a product-edge key.
@@ -1414,10 +1400,7 @@ class Graph:
 
         # Try product edge to base-scale version of dst
         # This handles cases like BTU/h → kW where edge exists to watt but not kW
-        dst_base_factors = {
-            UnitFactor(f.unit, Scale.one): exp
-            for f, exp in dst.factors.items()
-        }
+        dst_base_factors = {UnitFactor(f.unit, Scale.one): exp for f, exp in dst.factors.items()}
         dst_base = UnitProduct(dst_base_factors)
         dst_base_key = self._product_key(dst_base)
         if dst_base_key != dst_key and src_key in self._product_edges:
@@ -1473,7 +1456,7 @@ class Graph:
 
         for dim, (factor, exp) in src_by_dim.items():
             # Effective vector = dimension's vector raised to exponent
-            effective_vec = dim.vector ** exp
+            effective_vec = dim.vector**exp
             if effective_vec in src_by_vector:
                 raise ConversionNotFound(
                     f"Multiple source factors with same effective dimensional vector: {effective_vec}"
@@ -1482,7 +1465,7 @@ class Graph:
 
         for dim, (factor, exp) in dst_by_dim.items():
             # Effective vector = dimension's vector raised to exponent
-            effective_vec = dim.vector ** exp
+            effective_vec = dim.vector**exp
             if effective_vec in dst_by_vector:
                 raise ConversionNotFound(
                     f"Multiple destination factors with same effective dimensional vector: {effective_vec}"
@@ -1513,9 +1496,7 @@ class Graph:
             # Same dimension case: exponents must match, convert units directly
             if src_dim == dst_dim or (src_dim.vector == dst_dim.vector and abs(src_exp - dst_exp) < 1e-12):
                 if abs(src_exp - dst_exp) > 1e-12:
-                    raise ConversionNotFound(
-                        f"Exponent mismatch for {src_dim}: {src_exp} vs {dst_exp}"
-                    )
+                    raise ConversionNotFound(f"Exponent mismatch for {src_dim}: {src_exp} vs {dst_exp}")
 
                 # Scale ratio
                 src_scale_val = src_factor.scale.value.evaluated
@@ -1571,17 +1552,13 @@ class Graph:
             src_base, src_pre = src.to_base_form()
             dst_base, dst_pre = dst.to_base_form()
         except (AttributeError, TypeError):
-            raise ConversionNotFound(
-                f"Cannot decompose to base form: {src} or {dst}"
-            )
+            raise ConversionNotFound(f"Cannot decompose to base form: {src} or {dst}")
 
         src_sig = tuple(sorted((u.name, e) for u, e in src_base.items()))
         dst_sig = tuple(sorted((u.name, e) for u, e in dst_base.items()))
 
         if src_sig != dst_sig:
-            raise ConversionNotFound(
-                f"Base-form signatures differ: {src_sig} vs {dst_sig}"
-            )
+            raise ConversionNotFound(f"Base-form signatures differ: {src_sig} vs {dst_sig}")
 
         return LinearMap(src_pre / dst_pre)
 
@@ -1616,6 +1593,7 @@ class Graph:
             If ``tomli_w`` is not installed.
         """
         from ucon.serialization import to_toml
+
         to_toml(self, path, kinds=kinds, formulas=formulas, aspects=aspects)
 
     @classmethod
@@ -1637,6 +1615,7 @@ class Graph:
             The reconstructed graph.
         """
         from ucon.serialization import from_toml
+
         return from_toml(path, strict=strict)
 
     # ------------- Equality ---------------------------------------------------
@@ -1684,17 +1663,14 @@ class Graph:
     def _non_rebased_edges(dim_edges: dict) -> dict[Unit, dict[Unit, Map]]:
         """Filter a dimension's edge dict to exclude RebasedUnit nodes."""
         return {
-            src: {
-                dst: m
-                for dst, m in neighbors.items()
-                if not isinstance(dst, RebasedUnit)
-            }
+            src: {dst: m for dst, m in neighbors.items() if not isinstance(dst, RebasedUnit)}
             for src, neighbors in dim_edges.items()
             if not isinstance(src, RebasedUnit)
         }
 
     def _cross_basis_edge_signature(
-        self, rebased_list: list[RebasedUnit],
+        self,
+        rebased_list: list[RebasedUnit],
     ) -> dict[tuple[str, str, str], Map]:
         """Build a signature dict for cross-basis edges from a rebased list.
 
@@ -1739,10 +1715,14 @@ class Graph:
         if len(self._package_constants) != len(other._package_constants):
             return False
         for c_self, c_other in zip(self._package_constants, other._package_constants):
-            if (c_self.symbol, c_self.name, c_self.value,
-                c_self.uncertainty, c_self.source, c_self.category) != \
-               (c_other.symbol, c_other.name, c_other.value,
-                c_other.uncertainty, c_other.source, c_other.category):
+            if (c_self.symbol, c_self.name, c_self.value, c_self.uncertainty, c_self.source, c_self.category) != (
+                c_other.symbol,
+                c_other.name,
+                c_other.value,
+                c_other.uncertainty,
+                c_other.source,
+                c_other.category,
+            ):
                 return False
             # Compare unit by dimension (unit object form may differ across round-trip)
             if c_self.unit.dimension != c_other.unit.dimension:
@@ -1752,15 +1732,9 @@ class Graph:
         if (self._basis_graph is None) != (other._basis_graph is None):
             return False
         if self._basis_graph is not None and other._basis_graph is not None:
-            self_edges = {
-                (src.name, tgt.name)
-                for src, targets in self._basis_graph._edges.items()
-                for tgt in targets
-            }
+            self_edges = {(src.name, tgt.name) for src, targets in self._basis_graph._edges.items() for tgt in targets}
             other_edges = {
-                (src.name, tgt.name)
-                for src, targets in other._basis_graph._edges.items()
-                for tgt in targets
+                (src.name, tgt.name) for src, targets in other._basis_graph._edges.items() for tgt in targets
             }
             if self_edges != other_edges:
                 return False
@@ -1844,8 +1818,7 @@ class Graph:
         if (self._aspect_forest is None) != (other._aspect_forest is None):
             return False
         if self._aspect_forest is not None and other._aspect_forest is not None:
-            if ({a.name for a in self._aspect_forest}
-                    != {a.name for a in other._aspect_forest}):
+            if {a.name for a in self._aspect_forest} != {a.name for a in other._aspect_forest}:
                 return False
 
         return True
@@ -1915,5 +1888,3 @@ def using_conversion_graph(graph: Graph):
     finally:
         _graph_context.reset(token_graph)
         _parsing_graph.reset(token_parsing)
-
-

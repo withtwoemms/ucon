@@ -28,6 +28,7 @@ Resolution is memoized per :class:`~ucon.system.UnitSystem`; see
 :func:`parse_unit` for what the memo keys on and
 :func:`register_unit` for when it is discarded.
 """
+
 from __future__ import annotations
 
 import re
@@ -104,16 +105,16 @@ _PRIORITY_SCALED_ALIASES: Dict[str, Tuple[Unit, Scale]] = {}
 
 # Scale prefix mapping (shorthand -> Scale)
 # Derived from Scale enum's ScaleDescriptor.shorthand, plus input-only aliases
-_SCALE_PREFIXES: Dict[str, Scale] = {
-    s.shorthand: s for s in Scale if s.shorthand
-}
+_SCALE_PREFIXES: Dict[str, Scale] = {s.shorthand: s for s in Scale if s.shorthand}
 
 # Additional input aliases not in canonical ScaleDescriptor.shorthand
-_SCALE_PREFIXES.update({
-    'u': Scale.micro,  # ASCII alternative for µ
-    'μ': Scale.micro,  # Unicode MICRO SIGN (U+00B5)
-    # Note: Scale.micro.shorthand is 'µ' (GREEK SMALL LETTER MU, U+03BC)
-})
+_SCALE_PREFIXES.update(
+    {
+        'u': Scale.micro,  # ASCII alternative for µ
+        'μ': Scale.micro,  # Unicode MICRO SIGN (U+00B5)
+        # Note: Scale.micro.shorthand is 'µ' (GREEK SMALL LETTER MU, U+03BC)
+    }
+)
 
 # Sorted by length descending for greedy prefix matching
 _SCALE_PREFIXES_SORTED = sorted(_SCALE_PREFIXES.keys(), key=len, reverse=True)
@@ -125,6 +126,7 @@ _SUPERSCRIPT_TO_DIGIT = str.maketrans('⁰¹²³⁴⁵⁶⁷⁸⁹⁻', '0123456
 # ---------------------------------------------------------------------------
 # Registration API
 # ---------------------------------------------------------------------------
+
 
 def register_unit(unit: Unit) -> None:
     """Register a unit in the global lookup tables.
@@ -196,6 +198,7 @@ def register_priority_scaled_alias(alias: str, unit: Unit, scale: Scale) -> None
 # Internal parsing helpers
 # ---------------------------------------------------------------------------
 
+
 def _parse_exponent(s: str) -> Tuple[str, float]:
     """
     Extract exponent from unit factor string.
@@ -218,7 +221,7 @@ def _parse_exponent(s: str) -> Tuple[str, float]:
     # Try Unicode superscripts: "m²", "s⁻¹"
     match = re.search(r'[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+$', s)
     if match:
-        base = s[:match.start()]
+        base = s[: match.start()]
         exp_str = match.group().translate(_SUPERSCRIPT_TO_DIGIT)
         try:
             return base, float(exp_str)
@@ -357,7 +360,7 @@ def _lookup_factor(
     non_scalable_match: Tuple[Unit, str] | None = None
     for prefix in _SCALE_PREFIXES_SORTED:
         if s.startswith(prefix) and len(s) > len(prefix):
-            remainder = s[len(prefix):]
+            remainder = s[len(prefix) :]
             base_unit = _resolve_base_for_prefix(remainder, graph=graph)
             if base_unit is not None:
                 if base_unit.scalable:
@@ -504,6 +507,7 @@ def _resolve_uncached(
 # ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
+
 
 def parse_unit(
     name: str,

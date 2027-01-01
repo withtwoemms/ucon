@@ -31,6 +31,7 @@ from typing import Union, TYPE_CHECKING, Iterator, Optional
 
 try:
     import pandas as pd
+
     _HAS_PANDAS = True
 except ImportError:
     _HAS_PANDAS = False
@@ -49,10 +50,7 @@ from ucon.graph import get_default_graph
 def _require_pandas() -> None:
     """Raise ImportError if pandas is not available."""
     if not _HAS_PANDAS:
-        raise ImportError(
-            "Pandas is required for NumberSeries. "
-            "Install with: pip install ucon[pandas]"
-        )
+        raise ImportError("Pandas is required for NumberSeries. Install with: pip install ucon[pandas]")
 
 
 class NumberSeries:
@@ -116,8 +114,7 @@ class NumberSeries:
                 self._uncertainty = pd.Series(uncertainty, dtype=float)
                 if len(self._uncertainty) != len(self._series):
                     raise ValueError(
-                        f"Uncertainty length {len(self._uncertainty)} does not match "
-                        f"series length {len(self._series)}"
+                        f"Uncertainty length {len(self._uncertainty)} does not match series length {len(self._series)}"
                     )
         else:
             self._uncertainty = None
@@ -241,8 +238,7 @@ class NumberSeries:
             result_unit = self._unit * other.unit
 
             new_unc = self._propagate_mul_uncertainty(
-                self._series, self._uncertainty,
-                other.quantity, other.uncertainty
+                self._series, self._uncertainty, other.quantity, other.uncertainty
             )
             return NumberSeries(series=result, unit=result_unit, uncertainty=new_unc)
 
@@ -253,8 +249,7 @@ class NumberSeries:
             result = self._series * other._series
             result_unit = self._unit * other._unit
             new_unc = self._propagate_mul_uncertainty(
-                self._series, self._uncertainty,
-                other._series, other._uncertainty
+                self._series, self._uncertainty, other._series, other._uncertainty
             )
             return NumberSeries(series=result, unit=result_unit, uncertainty=new_unc)
 
@@ -281,8 +276,7 @@ class NumberSeries:
             result_unit = self._unit / other.unit
 
             new_unc = self._propagate_div_uncertainty(
-                self._series, self._uncertainty,
-                other.quantity, other.uncertainty
+                self._series, self._uncertainty, other.quantity, other.uncertainty
             )
             return NumberSeries(series=result, unit=result_unit, uncertainty=new_unc)
 
@@ -293,8 +287,7 @@ class NumberSeries:
             result = self._series / other._series
             result_unit = self._unit / other._unit
             new_unc = self._propagate_div_uncertainty(
-                self._series, self._uncertainty,
-                other._series, other._uncertainty
+                self._series, self._uncertainty, other._series, other._uncertainty
             )
             return NumberSeries(series=result, unit=result_unit, uncertainty=new_unc)
 
@@ -305,9 +298,7 @@ class NumberSeries:
         if isinstance(other, Number):
             self._check_same_unit(other.unit)
             result = self._series + other.quantity
-            new_unc = self._propagate_add_uncertainty(
-                self._uncertainty, other.uncertainty
-            )
+            new_unc = self._propagate_add_uncertainty(self._uncertainty, other.uncertainty)
             return NumberSeries(series=result, unit=self._unit, uncertainty=new_unc)
 
         if isinstance(other, NumberSeries):
@@ -316,9 +307,7 @@ class NumberSeries:
                 raise ValueError(f"Length mismatch: {len(self)} vs {len(other)}")
 
             result = self._series + other._series
-            new_unc = self._propagate_add_uncertainty(
-                self._uncertainty, other._uncertainty
-            )
+            new_unc = self._propagate_add_uncertainty(self._uncertainty, other._uncertainty)
             return NumberSeries(series=result, unit=self._unit, uncertainty=new_unc)
 
         return NotImplemented
@@ -332,9 +321,7 @@ class NumberSeries:
         if isinstance(other, Number):
             self._check_same_unit(other.unit)
             result = self._series - other.quantity
-            new_unc = self._propagate_add_uncertainty(
-                self._uncertainty, other.uncertainty
-            )
+            new_unc = self._propagate_add_uncertainty(self._uncertainty, other.uncertainty)
             return NumberSeries(series=result, unit=self._unit, uncertainty=new_unc)
 
         if isinstance(other, NumberSeries):
@@ -343,9 +330,7 @@ class NumberSeries:
                 raise ValueError(f"Length mismatch: {len(self)} vs {len(other)}")
 
             result = self._series - other._series
-            new_unc = self._propagate_add_uncertainty(
-                self._uncertainty, other._uncertainty
-            )
+            new_unc = self._propagate_add_uncertainty(self._uncertainty, other._uncertainty)
             return NumberSeries(series=result, unit=self._unit, uncertainty=new_unc)
 
         return NotImplemented
@@ -446,8 +431,7 @@ class NumberSeries:
         """Raise ValueError if units don't match for addition/subtraction."""
         if self._unit != other_unit:
             raise ValueError(
-                f"Cannot add/subtract quantities with different units: "
-                f"{self._format_unit()} vs {other_unit}"
+                f"Cannot add/subtract quantities with different units: {self._format_unit()} vs {other_unit}"
             )
 
     def _propagate_mul_uncertainty(
@@ -647,6 +631,7 @@ class NumberSeries:
 # -----------------------------------------------------------------------------
 
 if _HAS_PANDAS:
+
     @pd.api.extensions.register_series_accessor("ucon")
     class UconSeriesAccessor:
         """
@@ -671,9 +656,7 @@ if _HAS_PANDAS:
             self._uncertainty: Union[float, 'pd.Series', None] = None
 
         def with_unit(
-            self,
-            unit: Union[Unit, UnitProduct],
-            uncertainty: Union[float, 'pd.Series', None] = None
+            self, unit: Union[Unit, UnitProduct], uncertainty: Union[float, 'pd.Series', None] = None
         ) -> NumberSeries:
             """
             Associate a unit with this Series.
@@ -697,9 +680,7 @@ if _HAS_PANDAS:
             )
 
         def __call__(
-            self,
-            unit: Union[Unit, UnitProduct],
-            uncertainty: Union[float, 'pd.Series', None] = None
+            self, unit: Union[Unit, UnitProduct], uncertainty: Union[float, 'pd.Series', None] = None
         ) -> NumberSeries:
             """Shorthand for with_unit()."""
             return self.with_unit(unit, uncertainty)
