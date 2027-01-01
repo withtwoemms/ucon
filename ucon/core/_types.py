@@ -33,7 +33,16 @@ from dataclasses import dataclass, field
 from enum import Enum
 from functools import lru_cache, reduce, total_ordering
 from types import DynamicClassAttribute
-from typing import TYPE_CHECKING, Any, Dict, FrozenSet, Iterator, Tuple, Union
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Dict,
+    FrozenSet,
+    Iterator,
+    NamedTuple,
+    Tuple,
+    Union,
+)
 
 if sys.version_info >= (3, 9):
     from typing import Annotated
@@ -238,6 +247,7 @@ def _warn_deprecated_ratio_units(unit) -> None:
 
 if TYPE_CHECKING:
     from ucon.graph import ConversionGraph
+    from ucon.maps import Map
     from ucon.system import UnitSystem
 
 if TYPE_CHECKING:
@@ -2114,6 +2124,62 @@ def _resolve_default_kind(name: str) -> 'Kind | None':
         return None
 
 
+class _ConversionPlan(NamedTuple):
+    """The decision a conversion arrives at, independent of the value (#409).
+
+    ``Number.to`` has three exit paths (plain unit, scale-only, and
+    general) and choosing between them costs more than the arithmetic it
+    chooses. Nothing in that choice reads ``self.quantity``, so the whole
+    dispatch is a pure function of ``(src, dst, graph)`` and can be
+    recorded once per pair on the graph that answered it.
+
+    **The strict verdict is deliberately not in here.** The plan is keyed
+    by *value*, and the strict guard is an *identity* check: a unit
+    produced by ``dataclasses.replace`` is ``==`` to the catalog's and so
+    shares its key, while being exactly the case ``strict=True`` exists to
+    refuse. A value-keyed memo therefore cannot carry an identity verdict,
+    and a design that put ``strict`` in the key would hand a refusal
+    derived for a foreign clone to the genuine unit. What the plan carries
+    instead is ``checks_identity``: *whether* this dispatch consults the
+    guard at all, which is structural. ``Number.to`` runs the check
+    itself, per call, against its own source object.
+
+    Attributes
+    ----------
+    cmap : Map or None
+        The conversion map for the plain and general paths. ``None``
+        marks the scale-only path, which has a bare ratio instead.
+    factor : float or None
+        ``src.fold_scale() / dst.fold_scale()`` on the scale-only path,
+        ``None`` elsewhere.
+    license : str or None
+        The contingent context that licensed the path, if any, which
+        :meth:`Number._arrival_kind` needs to tell a dated-table re-kind
+        from an unlicensed one. The arrival *kind* is not stored: it
+        depends on the per-call ``kind=`` argument.
+    residual : float or None
+        The ``src_residual / dst_residual`` correction for scale factors
+        left behind by cancelled dimensions, or ``None`` when both are
+        unity.
+    checks_identity : bool
+        Whether this dispatch consults the strict guard. ``False`` on the
+        scale-only path, which resolves no name and never has.
+    unwraps_source : bool
+        Whether the dispatch reached into a single-factor, unity-scale
+        ``UnitProduct`` source for the unit it names. The guard's
+        *verdict* is unaffected, since ``contains_unit_by_identity``
+        descends into a product's factors, but the unit it *reports* is,
+        and that object is asserted by identity.
+    """
+
+    cmap: 'Map | None'
+    factor: 'float | None'
+    license: 'str | None'
+    residual: 'float | None'
+    checks_identity: bool
+    unwraps_source: bool
+
+
 @dataclass
 class Number:
     """
@@ -2621,8 +2687,11 @@ class Number:
         # _sys_active_var and _parsing_graph are Layer-1 leaf modules,
         # imported at top of this file. _sys_active_var holds an
         # ucon.system.ActiveContext; ``.system`` is the UnitSystem.
+        #
+        # One read serves both the system and `strict`, which the three
+        # exit paths below used to fetch separately.
+        ctx = _sys_active_var.get()
         if system is None:
-            ctx = _sys_active_var.get()
             if ctx is None:
                 raise RuntimeError(
                     "No active UnitSystem. This usually means Number.to() "
@@ -2638,9 +2707,89 @@ class Number:
         if isinstance(target, str):
             target = system.resolve_unit(target)
 
+        # The plan is the whole dispatch decision, and deriving it costs
+        # more than the arithmetic it selects. Nothing in `_conversion_plan`
+        # reads the magnitude, so one derivation per (src, dst) serves
+        # every value (#409). The graph is the memo's address.
+        plan_key = (self.unit, target)
+        plan = graph._conversion_plan_cache.get(plan_key)
+        if plan is None:
+            plan = self._conversion_plan(self.unit, target, graph)
+            graph._conversion_plan_cache[plan_key] = plan
+
+        # Strict source-unit resolution: under strict=True (the default),
+        # require this call's own source to be in `graph` by object
+        # identity. Strict is a scope property, not a system property, so
+        # the flag is read from the active context regardless of whether
+        # `system=` / `graph=` was passed explicitly.
+        #
+        # The check runs per call rather than out of the plan, because the
+        # plan is keyed by value and identity is precisely what a value key
+        # cannot distinguish. `contains_unit_by_identity` descends into a
+        # UnitProduct's factors, so asking it about `self.unit` gives the
+        # same verdict the dispatch's unwrapped source would.
+        if plan.checks_identity and ctx is not None and ctx.strict \
+                and not graph.contains_unit_by_identity(self.unit):
+            offender = self.unit
+            if plan.unwraps_source:
+                offender = next(iter(offender.factors)).unit
+            raise UnitDefinitionMismatch(offender, graph=graph)
+
+        # --- Apply: the only part that reads the value ---
+        conversion_map = plan.cmap
+        if conversion_map is None:
+            # Scale-only. A `fold_scale` ratio has no derivative to take
+            # and no factor uncertainty to propagate, so
+            # `propagate_factor_uncertainty` has never applied here.
+            factor = plan.factor
+            converted = self.quantity * factor
+            new_unc = None if self.uncertainty is None \
+                else self.uncertainty * abs(factor)
+        else:
+            converted = conversion_map(self.quantity)
+            # Account for residual scale factors from cancelled dimensions.
+            # When units cancel (e.g. mcg/kg), the scale ratio goes into
+            # canonical_scale. The graph conversion only sees the remaining
+            # dimensions, so the residual ratio is applied here.
+            residual = plan.residual
+            if residual is not None:
+                converted *= residual
+            new_unc = None
+            if self.uncertainty is not None or (
+                propagate_factor_uncertainty and conversion_map.rel_uncertainty > 0
+            ):
+                derivative = abs(conversion_map.derivative(self.quantity))
+                if residual is not None:
+                    derivative *= abs(residual)
+                dy_meas = derivative * self.uncertainty \
+                    if self.uncertainty is not None else 0.0
+                dy_factor = abs(converted) * conversion_map.rel_uncertainty \
+                    if propagate_factor_uncertainty else 0.0
+                new_unc = math.sqrt(dy_meas**2 + dy_factor**2)
+                if new_unc == 0.0:
+                    new_unc = None
+
+        return Number(quantity=converted, unit=target, uncertainty=new_unc,
+                      kind=self._arrival_kind(target, license=plan.license, claim=kind))._carry(self._claimed_aspects(aspect, target, graph))
+
+    def _conversion_plan(self, src_unit, dst_unit, graph) -> '_ConversionPlan':
+        """Derive the conversion decision for ``(src_unit, dst_unit)``.
+
+        The three exit paths ``Number.to`` used to inline. Every one of
+        them is a pure function of this method's arguments: nothing here
+        reads ``self.quantity``, ``self.uncertainty``, or the per-call
+        ``kind=`` / ``aspect=`` arguments, which is what makes the result
+        memoizable on ``graph``. ``self`` is reached only for
+        :meth:`_is_scale_only_conversion`, which is itself stateless.
+
+        The strict guard is not consulted here. See
+        :class:`_ConversionPlan` for why an identity check cannot live
+        under a value key. What is recorded is only whether the chosen
+        path consults it.
+        """
         # --- Fast path: plain Unit → plain Unit (no UnitProduct wrapping) ---
-        src_unit = self.unit
-        dst_unit = target
+        plain_src = src_unit
+        plain_dst = dst_unit
 
         src_is_plain = isinstance(src_unit, Unit) and not isinstance(src_unit, UnitProduct)
         dst_is_plain = isinstance(dst_unit, Unit) and not isinstance(dst_unit, UnitProduct)
@@ -2649,53 +2798,30 @@ class Number:
             uf, exp = next(iter(src_unit.factors.items()))
             if exp == 1.0 and uf.scale == Scale.one:
                 src_is_plain = True
-                src_unit = uf.unit
+                plain_src = uf.unit
 
         if not dst_is_plain and isinstance(dst_unit, UnitProduct) and len(dst_unit.factors) == 1:
             uf, exp = next(iter(dst_unit.factors.items()))
             if exp == 1.0 and uf.scale == Scale.one:
                 dst_is_plain = True
-                dst_unit = uf.unit
+                plain_dst = uf.unit
 
-        if src_is_plain and dst_is_plain and src_unit != dst_unit:
-            # Strict source-unit resolution: under strict=True (the
-            # default), require `src_unit` to be in `graph` by object
-            # identity. Strict is a scope property, not a system property,
-            # so the flag is read from the active context regardless of
-            # whether `system=` / `graph=` was passed explicitly.
-            _ctx = _sys_active_var.get()
-            if _ctx is not None and _ctx.strict and not graph.contains_unit_by_identity(src_unit):
-                raise UnitDefinitionMismatch(src_unit, graph=graph)
-            conversion_map, _license = graph.convert_with_license(src=src_unit, dst=dst_unit)
-            converted = conversion_map(self.quantity)
-            new_unc = None
-            if self.uncertainty is not None or (
-                propagate_factor_uncertainty and conversion_map.rel_uncertainty > 0
-            ):
-                dy_meas = abs(conversion_map.derivative(self.quantity)) * self.uncertainty \
-                          if self.uncertainty is not None else 0.0
-                dy_factor = abs(converted) * conversion_map.rel_uncertainty \
-                            if propagate_factor_uncertainty else 0.0
-                new_unc = math.sqrt(dy_meas**2 + dy_factor**2)
-                if new_unc == 0.0:
-                    new_unc = None
-            return Number(quantity=converted, unit=target, uncertainty=new_unc,
-                          kind=self._arrival_kind(target, license=_license, claim=kind))._carry(self._claimed_aspects(aspect, target, graph))
+        if src_is_plain and dst_is_plain and plain_src != plain_dst:
+            conversion_map, license_ = graph.convert_with_license(src=plain_src, dst=plain_dst)
+            return _ConversionPlan(conversion_map, None, license_, None,
+                                   True, plain_src is not src_unit)
 
         # --- General path: wrap into UnitProducts ---
-        src = self.unit if isinstance(self.unit, UnitProduct) else UnitProduct.from_unit(self.unit)
-        dst = target if isinstance(target, UnitProduct) else UnitProduct.from_unit(target)
+        src = src_unit if isinstance(src_unit, UnitProduct) else UnitProduct.from_unit(src_unit)
+        dst = dst_unit if isinstance(dst_unit, UnitProduct) else UnitProduct.from_unit(dst_unit)
 
-        # Scale-only conversion (same base unit, different scale)
+        # Scale-only conversion (same base unit, different scale). This
+        # path has never consulted the strict guard, and does not start
+        # now: a scale change resolves no name.
         if self._is_scale_only_conversion(src, dst):
-            factor = src.fold_scale() / dst.fold_scale()
-            _license = None  # a scale change is never a re-kind
-            new_uncertainty = None
-            if self.uncertainty is not None:
-                new_uncertainty = self.uncertainty * abs(factor)
-            return Number(quantity=self.quantity * factor, unit=target,
-                          uncertainty=new_uncertainty,
-                          kind=self._arrival_kind(target, license=_license, claim=kind))._carry(self._claimed_aspects(aspect, target, graph))
+            # A scale change is never a re-kind, so there is no license.
+            return _ConversionPlan(None, src.fold_scale() / dst.fold_scale(),
+                                   None, None, False, False)
 
         # Pass raw Units to graph.convert() when possible, so the graph
         # can use _convert_units() which handles cross-basis via rebased units.
@@ -2711,45 +2837,18 @@ class Number:
             if exp == 1.0 and uf.scale == Scale.one:
                 graph_dst = uf.unit
 
-        # Strict source-unit resolution — mirror of fast-path guard for
-        # general / UnitProduct sources. `contains_unit_by_identity`
-        # descends into UnitProduct factors.
-        _ctx = _sys_active_var.get()
-        if _ctx is not None and _ctx.strict and not graph.contains_unit_by_identity(graph_src):
-            raise UnitDefinitionMismatch(graph_src, graph=graph)
+        conversion_map, license_ = graph.convert_with_license(src=graph_src, dst=graph_dst)
 
-        conversion_map, _license = graph.convert_with_license(src=graph_src, dst=graph_dst)
-        # Use raw quantity - the conversion map handles scale via factorwise decomposition
-        converted_quantity = conversion_map(self.quantity)
-
-        # Account for residual scale factors from cancelled dimensions.
-        # When units cancel (e.g., mcg/kg), the scale ratio goes into canonical_scale.
-        # The graph conversion only sees the remaining dimensions, so we must apply
-        # the residual ratio here: src_residual / dst_residual.
         src_residual = getattr(src, 'canonical_scale', 1.0)
         dst_residual = getattr(dst, 'canonical_scale', 1.0)
+        residual = None
         if src_residual != 1.0 or dst_residual != 1.0:
-            converted_quantity *= (src_residual / dst_residual)
+            residual = src_residual / dst_residual
 
-        # Propagate uncertainty through conversion using derivative
-        new_uncertainty = None
-        if self.uncertainty is not None or (
-            propagate_factor_uncertainty and conversion_map.rel_uncertainty > 0
-        ):
-            derivative = abs(conversion_map.derivative(self.quantity))
-            # Also apply residual scale to uncertainty
-            if src_residual != 1.0 or dst_residual != 1.0:
-                derivative *= abs(src_residual / dst_residual)
-            dy_meas = derivative * self.uncertainty if self.uncertainty is not None else 0.0
-            dy_factor = abs(converted_quantity) * conversion_map.rel_uncertainty \
-                        if propagate_factor_uncertainty else 0.0
-            new_uncertainty = math.sqrt(dy_meas**2 + dy_factor**2)
-            if new_uncertainty == 0.0:
-                new_uncertainty = None
-
-        return Number(quantity=converted_quantity, unit=target,
-                      uncertainty=new_uncertainty,
-                      kind=self._arrival_kind(target, license=_license, claim=kind))._carry(self._claimed_aspects(aspect, target, graph))
+        # The general path guards identity too, the mirror of the fast
+        # path's check, for UnitProduct sources.
+        return _ConversionPlan(conversion_map, None, license_, residual,
+                               True, graph_src is not src_unit)
 
     def _arrival_kind(
         self,
