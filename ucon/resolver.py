@@ -78,52 +78,28 @@ _VERBATIM_ALIASES: Dict[str, Unit] = {}
 _VERBATIM_TRIGGER_CHARS = frozenset('()')
 
 # ---------------------------------------------------------------------------
-# Priority Alias Invariant (for contributors)
+# Declared Names Win (for contributors)
 # ---------------------------------------------------------------------------
 #
-# When a unit alias could be misinterpreted as a scale prefix + unit symbol,
-# add it to _PRIORITY_ALIASES or _PRIORITY_SCALED_ALIASES to prevent ambiguity.
+# Direct registry lookup runs BEFORE prefix decomposition: a spelling the
+# catalog declares — as a unit name or an alias — resolves to its declared
+# unit, and decomposition ('km' -> kilo·meter) is the fallback for
+# spellings the catalog does not claim. Code does not out-vote the catalog.
 #
-# Examples:
-#   - "min" could parse as milli-inch (m + in), but should be minute
-#   - "mcg" could fail (no "mc" prefix), but should be microgram
-#   - "cc" could fail, but should be cubic centimeter (cm³)
+# This rule retired _PRIORITY_ALIASES (#467), the hand-maintained set that
+# rescued 'min' from milli-inch, 'ft' from femto-tonne and 'yd' from
+# yocto-day one collision at a time: every declared alias now has that
+# protection, where previously each casualty had to be noticed by a human
+# ('pt' never was, and resolved to pico-tonne while the catalog declared it
+# on pint — along with 16 other spellings, 'cd' among them).
 #
-# Rule: If a unit string starts with a valid scale prefix AND the remainder
-# is a valid unit symbol, check whether the whole string should be treated
-# as a single unit. If so, add it to:
-#
-#   _PRIORITY_ALIASES - for unscaled units (e.g., "min" -> minute)
-#   _PRIORITY_SCALED_ALIASES - for scaled units (e.g., "mcg" -> microgram)
-#
-# The parser checks these sets BEFORE attempting prefix decomposition.
+# tests/ucon/parsing/test_alias_integrity.py holds the invariant: every
+# declared alias must resolve, and 1 <alias> must equal 1 <unit>.
 # ---------------------------------------------------------------------------
 
-# Priority aliases that must match exactly before prefix decomposition.
-# Prevents ambiguous parses like "min" -> milli-inch instead of minute.
-#
-# The eight after the first row were claimed by the ten prefixes #406 named:
-# each is a catalog symbol that would otherwise decompose as a new prefix plus
-# a scalable unit, so 'yd' would be yocto-day rather than yard, 'au' would be
-# atto-dalton rather than astronomical unit, 'qt' quecto-tonne rather than
-# quart. The
-# named unit wins, on the precedent 'ft' already sets against femto-tonne.
-_PRIORITY_ALIASES: set = {
-    'min',
-    'ft',
-    'ft_lb',
-    'ft_lbf',
-    'Eh',  # hartree, not exa-hour
-    'ah',  # ampere_hour, not atto-hour
-    'asb',  # apostilb, not atto-stilb
-    'at',  # technical_atmosphere, not atto-tonne
-    'au',  # astronomical_unit, not atto-dalton
-    'qt',  # quart, not quecto-tonne
-    'rd',  # rod, not ronto-day
-    'yd',  # yard, not yocto-day
-}
-
-# Priority scaled aliases that map to a specific (unit, scale) tuple.
+# Priority scaled aliases that map to a specific (unit, scale) tuple — the
+# one table direct lookup cannot subsume, because the target is a scaled
+# form rather than a catalog unit.
 # Used for medical conventions like "mcg" -> (gram, Scale.micro).
 _PRIORITY_SCALED_ALIASES: Dict[str, Tuple[Unit, Scale]] = {}
 
@@ -309,22 +285,27 @@ def _lookup_factor(
        level, so composite expressions like ``"USD/year"`` resolve through
        the system instead of the module globals.
     2. The graph-local registry (if within a ``using_graph()`` context).
-    3. The module-level global registry, including priority aliases and
-       scale-prefix decomposition.
+    3. The module-level global registry — direct name/alias lookup first,
+       scale-prefix decomposition as the fallback.
 
-    Prioritizes prefix+unit interpretation over direct unit lookup,
-    except for priority aliases (like 'min', 'mcg') which are checked first
-    to avoid ambiguous parses or to handle domain-specific conventions.
+    Declared names win: a spelling the catalog claims (name or alias)
+    resolves to its declared unit, and prefix decomposition handles only
+    the spellings the catalog does not claim (#467). Scaled priority
+    aliases (like 'mcg') stay ahead of both, because their target is a
+    scaled form rather than a catalog unit.
 
-    This means "kg" returns (gram, Scale.kilo) rather than (kilogram, Scale.one).
+    This means "kg" returns (kilogram, Scale.one) — 'kg' is kilogram's
+    declared alias — while the undeclared "km" decomposes to
+    (meter, Scale.kilo).
 
     Examples:
     - 'meter' -> (meter, Scale.one)
     - 'm' -> (meter, Scale.one)
     - 'km' -> (meter, Scale.kilo)
-    - 'kg' -> (gram, Scale.kilo)
+    - 'kg' -> (kilogram, Scale.one)  # declared alias, not kilo-gram
     - 'mL' -> (liter, Scale.milli)
-    - 'min' -> (minute, Scale.one)  # priority alias, not milli-inch
+    - 'min' -> (minute, Scale.one)  # declared alias, not milli-inch
+    - 'pt' -> (pint, Scale.one)     # declared alias, not pico-tonne
     - 'mcg' -> (gram, Scale.micro)  # medical convention for microgram
 
     Returns:
@@ -352,15 +333,15 @@ def _lookup_factor(
     if s in _PRIORITY_SCALED_ALIASES:
         return _PRIORITY_SCALED_ALIASES[s]
 
-    # Check priority aliases (prevents "min" -> milli-inch)
-    if s in _PRIORITY_ALIASES:
-        if s in _UNIT_REGISTRY_CASE_SENSITIVE:
-            return _UNIT_REGISTRY_CASE_SENSITIVE[s], Scale.one
-        s_lower = s.lower()
-        if s_lower in _UNIT_REGISTRY:
-            return _UNIT_REGISTRY[s_lower], Scale.one
+    # Direct case-sensitive lookup — a spelling the catalog declares, as
+    # written, wins over prefix decomposition (#467). Case-sensitive only:
+    # 'fT' must stay femto-tesla although 'ft' names the foot, so the
+    # case-insensitive fallback keeps its place after decomposition.
+    if s in _UNIT_REGISTRY_CASE_SENSITIVE:
+        return _UNIT_REGISTRY_CASE_SENSITIVE[s], Scale.one
 
-    # Try scale prefix + unit (prioritize decomposition).
+    # Try scale prefix + unit — the fallback for spellings the catalog
+    # does not claim as written.
     # Only case-sensitive matching for remainder (e.g., "fT" = femto-tesla, "ft" = foot).
     #
     # The remainder is looked up in both the graph-local registry (when in a
@@ -390,11 +371,9 @@ def _lookup_factor(
                     # match against a different base.
                     non_scalable_match = (base_unit, prefix)
 
-    # Fall back to exact case-sensitive match (for aliases like 'L', 'B', 'm')
-    if s in _UNIT_REGISTRY_CASE_SENSITIVE:
-        return _UNIT_REGISTRY_CASE_SENSITIVE[s], Scale.one
-
-    # Fall back to case-insensitive match
+    # Fall back to case-insensitive match — after decomposition, so a
+    # case variant of a declared alias ('fT' vs 'ft') cannot hijack a
+    # prefixed reading.
     s_lower = s.lower()
     if s_lower in _UNIT_REGISTRY:
         return _UNIT_REGISTRY[s_lower], Scale.one
@@ -484,19 +463,41 @@ def _resolve_uncached(
     if name in _VERBATIM_ALIASES:
         return _VERBATIM_ALIASES[name]
 
-    # Check for composite (has operators or parentheses)
-    # Note: · (U+00B7 middle dot) and ⋅ (U+22C5 dot operator) are both multiplication
-    if '/' in name or '·' in name or '⋅' in name or '*' in name or '(' in name:
-        return _parse_composite(name, system=system)
+    # Composite / exponent / factor resolution, with a whole-string
+    # fallback (#467): an alias the catalog declares but the grammar
+    # cannot reach — 'J/m2' tokenises on '/' and 'm2' names no unit —
+    # resolves as declared rather than failing. The grammar keeps
+    # precedence because a compositional reading, when it exists, is
+    # built from declared factors and is therefore equivalent; only a
+    # failed reading falls through to the registry. Case-sensitive
+    # only: operator-bearing aliases carry their casing.
+    try:
+        # Check for composite (has operators or parentheses)
+        # Note: · (U+00B7 middle dot) and ⋅ (U+22C5 dot operator) are both multiplication
+        if '/' in name or '·' in name or '⋅' in name or '*' in name or '(' in name:
+            return _parse_composite(name, system=system)
 
-    # Check for exponent
-    base_str, exp = _parse_exponent(name)
-    if exp != 1.0:
-        unit, scale = _lookup_factor(base_str, system=system)
-        return UnitProduct({UnitFactor(unit, scale): exp})
+        # Check for exponent
+        base_str, exp = _parse_exponent(name)
+        if exp != 1.0:
+            # A declared symbol that carries its exponent wins over the
+            # split reading, which can disagree dimensionally: 'deg²'
+            # names square_degree (solid angle), while degree² is angle²
+            # under the tag-isolated pseudo-dimensions (#467).
+            whole = _UNIT_REGISTRY_CASE_SENSITIVE.get(name)
+            if whole is not None:
+                return whole
+            unit, scale = _lookup_factor(base_str, system=system)
+            return UnitProduct({UnitFactor(unit, scale): exp})
 
-    # Simple unit or scaled unit
-    unit, scale = _lookup_factor(name, system=system)
+        # Simple unit or scaled unit
+        unit, scale = _lookup_factor(name, system=system)
+    except UnknownUnitError:
+        whole = _UNIT_REGISTRY_CASE_SENSITIVE.get(name)
+        if whole is not None:
+            return whole
+        raise
+
     if scale == Scale.one:
         return unit
     else:

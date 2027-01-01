@@ -806,6 +806,7 @@ name = "ampere_hour"
 dimension = "charge"
 aliases = [
     "Ah",
+    "ah",
 ]
 
 [units.base_form]
