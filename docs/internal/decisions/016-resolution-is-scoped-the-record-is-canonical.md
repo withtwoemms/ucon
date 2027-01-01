@@ -1,10 +1,12 @@
-# 015 — The name is not the node
+# 016 — Resolution is scoped; the record is canonical
 
 **Status:** **Proposed (2027-01-01)** — design settled across the imperial/us_customary
 discussions of late December 2026; resolver precedence spine landed with
 [#467](https://github.com/withtwoemms/ucon/issues/467)/[#468](https://github.com/withtwoemms/ucon/pull/468);
 demand evidence live in the packages.ucon.dev registry POC.
-**Builds on:** [`014-counting-is-not-measuring.md`](014-counting-is-not-measuring.md) — its
+**Builds on:** [`015-from-arena-to-label.md`](015-from-arena-to-label.md) — fixes the five-stratum
+taxonomy (extracted from an earlier draft of this ADR); this ADR supplies the carrier type for its
+convention rung. [`014-counting-is-not-measuring.md`](014-counting-is-not-measuring.md) — its
 one-type-with-strata pattern is reused here, and its closed/open split is instanced a second time,
 one stratum up. [`007-bridge-cross-system-movement.md`](007-bridge-cross-system-movement.md) —
 `Bridge.rename` refuses definitional differences (`InvalidRename`: "rename is for synonyms, not
@@ -30,15 +32,9 @@ re-coordinatization: it moves no exponents. Not a gauge in the SI/CGS sense eith
 coherent (the stone is 14 pounds, the long ton 2240; no choice of base units makes those factors
 unity), it has no single completion (at least three incompatible FPS extensions contest the mass
 slot), and its temperature is affine. It is a *vocabulary with statutory factors*: a set of spoken
-names bound to exactly-defined quantities. The taxonomy this ADR fixes:
-
-```
-arena                the ℚ⁷ dimension space itself
-re-coordinatization  Gaussian, natural, Planck      — BasisTransform
-gauge                SI, CGS, FPS                   — BaseUnits, coherent
-convention           imperial, us_customary, …      — names bound to nodes, statutory factors
-label                currency, count                — names with no factor at all (ADR 014)
-```
+names bound to exactly-defined quantities — the **convention stratum** of
+[015](015-from-arena-to-label.md), which fixes the full ladder (arena → re-coordinatization →
+gauge → convention → label) and the placement tests this paragraph just ran.
 
 **Q3 — Where does adjudication live so that records stay unambiguous?** If the answer to Q1 is
 "it depends on scope," then a stored result whose unit field says `gallon` is corrupted by design.
@@ -61,7 +57,7 @@ placed on the layer where it is achievable:
   on the way out — is openly contextual: scoped, explicit, and composable.
 
 This is ADR 014's move, one stratum up. 014 split the closed part of dimension (the ℚ⁷ metric
-vector) from the open part (count labels, where language keeps coining). 015 splits the closed
+vector) from the open part (count labels, where language keeps coining). 016 splits the closed
 part of nomenclature (node identities) from the open part (spoken names). The house principle,
 stated once: **identities form a closed set; names form an open one — the library guarantees the
 closed set and scopes the open one.**
@@ -144,7 +140,8 @@ system.coherence_of("imperial")   # {'stone': 14.0, 'long_ton': 2240.0, ...}
 
 The one operation that genuinely requires coherence — adopting a vocabulary as `BaseUnits` —
 refuses with `IncoherentSystem` rather than silently producing a gauge that is not one. Which
-names the standing category error: `ucon.units.imperial` ships today *as* a `BaseUnits`. It is one
+names the standing category error ([015 §6](015-from-arena-to-label.md) runs the placement
+procedure that exposes it): `ucon.units.imperial` ships today *as* a `BaseUnits`. It is one
 FPS completion wearing a jurisdiction's name. It enters the deprecation ladder for rename to
 `fps_engineering` (rung one next minor, removal 3.0.0), and `imperial` becomes what it always
 was — a convention.
