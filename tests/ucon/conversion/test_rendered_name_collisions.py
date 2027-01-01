@@ -84,10 +84,12 @@ class TestSameDimensionCollisionConverts(unittest.TestCase):
         # Asserted on `quantity`: `value` is rounded for display.
         self.assertAlmostEqual(result.quantity, 8.689762419006481e-10, places=20)
 
-    def test_nano_mile_to_meter(self):
+    def test_parsed_nmi_names_the_nautical_mile(self):
+        """The spelling belongs to the catalog (#467); nano-mile is reached
+        by structure (above), never by parsing the colliding rendering."""
         result = Number(quantity=1.0, unit=parse_unit('nmi')).to('m')
 
-        self.assertAlmostEqual(result.quantity, 1.609344e-06, places=15)
+        self.assertAlmostEqual(result.quantity, 1852.0, places=9)
 
 
 class TestAgreeingReadingsStillConvert(unittest.TestCase):

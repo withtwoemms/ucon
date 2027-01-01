@@ -30,21 +30,19 @@ is observable:
    new single-letter prefixes would otherwise have claimed still resolve to
    their units.
 
-The third is the one with teeth. :func:`ucon.resolver._lookup_factor`
-attempts prefix decomposition *before* an exact name lookup, which is what
-makes ``kg`` gram-with-kilo rather than the kilogram unit. Introducing ``a``,
-``y``, ``z``, ``r``, ``q``, ``E``, ``Y``, ``Z``, ``R`` and ``Q`` as prefixes
-put eight existing symbols within reach of that decomposition: ``yd`` would
-have parsed as yocto-day rather than yard. They are entered in
-``_PRIORITY_ALIASES`` on the precedent ``ft`` already sets against
-femto-tonne.
+The third is the one with teeth. Introducing ``a``, ``y``, ``z``, ``r``,
+``q``, ``E``, ``Y``, ``Z``, ``R`` and ``Q`` as prefixes put eight existing
+symbols within reach of prefix decomposition: ``yd`` would have parsed as
+yocto-day rather than yard. When decomposition ran before direct lookup
+they were rescued one at a time via ``_PRIORITY_ALIASES``; since #467
+declared names win outright, and the eight are protected by being what
+they always were — declared aliases.
 """
 import unittest
 
 from ucon import Scale, parse_unit, units
 from ucon.core._types import Number
 from ucon.resolver import (
-    _PRIORITY_ALIASES,
     _SCALE_PREFIXES,
     _UNIT_REGISTRY,
     _UNIT_REGISTRY_CASE_SENSITIVE,
@@ -179,10 +177,10 @@ class TestTheParser(unittest.TestCase):
 
 
 class TestTheClaimedSymbols(unittest.TestCase):
-    """Decomposition runs before name lookup, so eight symbols need priority.
+    """Eight symbols would read as a new prefix plus a scalable unit.
 
-    Each would otherwise read as a new prefix plus a scalable unit. The named
-    unit wins, as ``ft`` already does against femto-tonne.
+    The named unit wins, as ``ft`` already does against femto-tonne —
+    since #467 because declared names resolve before decomposition.
     """
 
     def test_each_claimed_symbol_still_names_its_unit(self):
@@ -192,11 +190,15 @@ class TestTheClaimedSymbols(unittest.TestCase):
                 self.assertEqual(unit.name, unit_name)
                 self.assertIs(scale, Scale.one)
 
-    def test_each_claimed_symbol_is_a_priority_alias(self):
-        """Pinned so a later prefix addition cannot quietly reclaim one."""
+    def test_each_claimed_symbol_is_a_declared_alias(self):
+        """Pinned so a later prefix addition cannot quietly reclaim one.
+
+        Declared aliases win over decomposition (#467), so declaration
+        in the case-sensitive registry is the whole of the protection.
+        """
         for symbol, _unit_name in CLAIMED_SYMBOLS:
             with self.subTest(symbol=symbol):
-                self.assertIn(symbol, _PRIORITY_ALIASES)
+                self.assertIn(symbol, _UNIT_REGISTRY_CASE_SENSITIVE)
 
     def test_parse_unit_agrees(self):
         """The guard holds through the public entry point, not just the lookup."""

@@ -104,9 +104,10 @@ class TestScaledUnitLookup(unittest.TestCase):
         self.assertAlmostEqual(result.fold_scale(), 0.001, places=10)
 
     def test_kilogram(self):
+        # 'kg' is kilogram's declared alias, so it resolves to the unit
+        # itself rather than decomposing to kilo·gram (#467).
         result = parse_unit("kg")
-        self.assertIsInstance(result, UnitProduct)
-        self.assertAlmostEqual(result.fold_scale(), 1000.0, places=10)
+        self.assertEqual(result, units.kilogram)
 
     def test_milligram(self):
         result = parse_unit("mg")
@@ -468,8 +469,12 @@ class TestRecursiveDescentParser(unittest.TestCase):
         # All three factors preserved: mg, kg^-1, d^-1
         factors = result.factors
         self.assertEqual(len(factors), 3)
-        # Scale should be 1e-6 (milli/kilo)
-        self.assertAlmostEqual(result.fold_scale(), 1e-6, places=15)
+        # 'kg' names the kilogram since #467, so only mg's milli lives in
+        # the product scale; kilogram carries its kilo in its base form.
+        self.assertAlmostEqual(result.fold_scale(), 1e-3, places=15)
+        # The combined factor is still right where it counts — in value.
+        ratio = Number(quantity=1.0, unit=parse_unit("mg/kg"))
+        self.assertAlmostEqual(float(ratio.to("one").quantity), 1e-6, places=18)
 
     def test_chained_division_infusion_rate(self):
         """GIVEN µg/kg/min THEN returns µg/kg/min with all factors preserved."""
@@ -477,8 +482,8 @@ class TestRecursiveDescentParser(unittest.TestCase):
         self.assertIsInstance(result, UnitProduct)
         factors = result.factors
         self.assertEqual(len(factors), 3)  # µg, kg^-1, min^-1
-        # Scale: micro/kilo = 1e-6/1e3 = 1e-9
-        self.assertAlmostEqual(result.fold_scale(), 1e-9, places=15)
+        # µg's micro alone: kilogram carries its kilo in its base form (#467).
+        self.assertAlmostEqual(result.fold_scale(), 1e-6, places=15)
 
     def test_mcg_chained_division(self):
         """GIVEN mcg/kg/min THEN returns mcg/kg/min with all factors preserved."""
@@ -486,8 +491,8 @@ class TestRecursiveDescentParser(unittest.TestCase):
         self.assertIsInstance(result, UnitProduct)
         factors = result.factors
         self.assertEqual(len(factors), 3)  # mcg, kg^-1, min^-1
-        # Scale: micro/kilo = 1e-6/1e3 = 1e-9
-        self.assertAlmostEqual(result.fold_scale(), 1e-9, places=15)
+        # mcg's micro alone: kilogram carries its kilo in its base form (#467).
+        self.assertAlmostEqual(result.fold_scale(), 1e-6, places=15)
 
     def test_acceleration_unicode_superscript(self):
         """GIVEN m/s² THEN returns UnitProduct with dimension acceleration."""
@@ -540,11 +545,10 @@ class TestRecursiveDescentParser(unittest.TestCase):
         result = parse_unit("m")
         self.assertEqual(result, units.meter)
 
-    def test_backward_compat_scaled_kg(self):
-        """GIVEN kg THEN returns Scale.kilo * gram (backward compatibility)."""
+    def test_declared_alias_kg(self):
+        """GIVEN kg THEN returns kilogram — the declared alias wins (#467)."""
         result = parse_unit("kg")
-        self.assertIsInstance(result, UnitProduct)
-        self.assertAlmostEqual(result.fold_scale(), 1000.0, places=9)
+        self.assertEqual(result, units.kilogram)
 
     def test_backward_compat_minute_priority(self):
         """GIVEN min THEN returns minute (time), not milli-inch."""
