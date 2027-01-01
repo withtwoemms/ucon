@@ -108,7 +108,9 @@ print(pct * units.meter(3.0))   # <150.0 c·m>, to_base 1.5 m
 
 Until v2.5.0 a product dropped the scale: the first two printed `<50.0>` and
 `<100.0>`, and the third `<150.0 m>` for a quantity whose base value is 1.5
-metres ([#407](https://github.com/withtwoemms/ucon/issues/407)).
+metres ([#407](https://github.com/withtwoemms/ucon/issues/407)). Scales
+absorbed from several unity factors compose, so `50 c` times `3 m` reads
+`<150.0 10^-5>` rather than stacking two prefixes.
 
 ### Pseudo-Dimension Safety
 

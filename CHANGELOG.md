@@ -158,8 +158,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **A scale on the unity survives into the rendered product** (#407,
-  `ucon/core/_types.py`). `UnitProduct` absorbed every unity factor into
+- **A scale on the unity reaches the rendered product** (#407,
+  `ucon/core/_types.py`). `UnitProduct` absorbs a unity factor into
   `canonical_scale`, which is a `float`. The magnitude came out right and the
   symbol went with the factor, so four quantities five orders of magnitude
   apart all printed `<50.0>`:
@@ -182,35 +182,59 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   scale correctly all along, because `UnitFactor.shorthand` prepends the
   prefix to the unit's own shorthand and the unity's is empty, leaving just
   the prefix. Named and unnamed prefixes were affected identically, which
-  rules out a missing symbol as the cause. So absorption is narrowed instead:
-  the unity *at* `Scale.one` is the multiplicative identity and still folds,
-  while a unity carrying any other scale survives as a factor, because that
-  scale is the whole of what it denotes. Rendering needed no change.
+  rules out a missing symbol as the cause. `UnitProduct` now records the same
+  absorption a second time, composed in `Scale` rather than in `float`, on a
+  rendering-only `_absorbed_scale` field. **The value never leaves
+  `canonical_scale`**, so nothing that reads `factors` sees anything new; a
+  sweep of 31 products over eight surfaces (`factors`, `dimension`,
+  `base_signature`, `to_base_form`, `factors_by_dimension`, `as_unit`,
+  `simplify`, `to_base()`) finds `shorthand` the only one that differs.
 
-  Reconstructing the scale from `canonical_scale` was the alternative and is
-  declined on the record. The float is exact but the symbol is not recoverable
-  from it: named prefixes would return by table lookup, #390's exact unnamed
-  powers need the logarithm inverted plus a rule for which base to prefer, and
-  a residual left by *cancellation* is indistinguishable from an absorbed
+  **The obvious alternative regresses, and the tests record why it is not
+  taken.** Letting the scaled unity *survive as a factor* so the renderer
+  could see it was implemented first and reverted. `canonical_scale` is a
+  `float` precisely so every dimensional consumer can multiply it through
+  without interpreting it; a factor is structured, and each consumer has to.
+  Three did not: `base_signature` and `to_base_form` gained a `one` term, so
+  `5 k/s` stopped normalizing against `hertz` and a working conversion became
+  `ConversionNotFound`; `factors_by_dimension` raised `ValueError` for two
+  scaled unities, on a path `Graph._convert_products` takes; and exempting
+  the unity from those fixed the refusal and then lost the scale, converting
+  `100 centi-unity × metre` to `<100.0 m>` where it must be `<1.0 m>`, wrong
+  a hundredfold and silent.
+
+  Reconstructing the scale *from* `canonical_scale` is the other alternative,
+  and is declined. The float is exact but the symbol is not recoverable from
+  it: named prefixes would return by table lookup, #390's exact unnamed
+  powers need the logarithm inverted plus a rule for which base to prefer,
+  and a residual left by *cancellation* is indistinguishable from an absorbed
   prefix of the same value. #395 declined resolving a unit by its rendered
   form for the same reason.
 
   Three consequences.
 
-  **`canonical_scale` now has three sources rather than four.** Step 2's
-  absorption folds only `Scale.one`, whose contribution is an exact `1.0`, so
-  the term is gone from the composition. A non-unity residual still arises
-  only from a Step-4 cancellation, a flattened nested product, or a
-  caller-supplied seed, which is what #388's invariant 4d describes.
+  **The symbol renders only where it accounts for the whole residual.** A
+  caller-supplied seed, an inherited residual or a cancellation residual
+  beside it leaves the symbol off, which is what every such product rendered
+  before. So what the shorthand shows, times what the factors show, is always
+  the magnitude.
 
-  **The exponent rides on the factor.** `kilo` on unity squared is
-  `k²` with `fold_scale()` of `1e6`, where it was an empty product carrying
-  `1e6` in `canonical_scale`. Idempotence holds either way:
-  `UnitProduct(u.factors, u.canonical_scale) == u`.
+  **Absorbed scales compose exactly where `Scale` can.** `centi` times
+  `milli` on unity renders `10^-5`, not a `c·m` that reads like centi-metre,
+  because v2.4.2 made same-base `Scale` arithmetic exact. Cross-base
+  compositions cannot be represented exactly and render no symbol, as before.
+  The exactness test compares on the float side, since `Exponent.evaluated`
+  is an exact `int` for large powers and `10**24 != 1e24`.
 
-  **Four tests changed contract rather than breaking.** They pinned "a scaled
-  unity folds into `canonical_scale`", which is the defect stated as a
-  guarantee. No other test in the suite moved.
+  **The arithmetic operators carry it.** They multiply `canonical_scale` onto
+  an already-constructed product, after `__init__` has decided about the
+  symbol, so each of those six sites re-runs that decision. Without it
+  `<50 c> * 2.0` printed `<100.0>`.
+
+  No existing test changed. `tests/ucon/core/test_unity_scale_rendering.py`
+  adds 228, including a structural guard asserting that `_absorbed_scale` is
+  named by exactly `__init__`, `_carry_absorbed` and `shorthand`, so a later
+  change cannot quietly route a rendering-only field into a value path.
 
   This is the construct [ADR 013] names as the migration target for the six
   linear ratio units now on rung two, so the rendering had to be right before

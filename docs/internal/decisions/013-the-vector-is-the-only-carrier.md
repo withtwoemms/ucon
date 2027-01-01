@@ -550,31 +550,55 @@ a named prefix. The empty shorthand is what makes this *work*, not what
 breaks it.
 
 The scale was lost one layer up, in `UnitProduct`, and for an unrelated
-reason: construction absorbed every unity factor into `canonical_scale`,
+reason: construction absorbs every unity factor into `canonical_scale`,
 which is a `float`. The magnitude survived and the symbol went with the
 factor, so the renderer had nothing left to render. Named and unnamed
 prefixes were affected identically, which rules out a missing symbol as the
 cause.
 
 So no table was owed. [#407](https://github.com/withtwoemms/ucon/issues/407)
-narrowed the absorption instead: the unity *at* `Scale.one` is the
-multiplicative identity and still folds, while a unity carrying any other
-scale survives as a factor, because that scale is the whole of what it
-denotes. Rendering then needed no change at all.
+records the same absorption a second time, composed in `Scale` rather than in
+`float`, on a rendering-only field. The value never leaves
+`canonical_scale`, so no consumer of `factors` sees anything new.
 
-Reconstructing the scale from `canonical_scale` was the alternative and is
-rejected on the record: the float is exact but the symbol is not recoverable
-from it, unnamed powers would need the logarithm inverted with a rule for
-which base to prefer, and a residual left by cancellation is
+### Why the scaled unity is not simply kept as a factor
+
+That is the reading this amendment's first draft took, and it regressed three
+times before being reverted. It is recorded here because it is the obvious
+move and will be proposed again.
+
+`canonical_scale` is a `float` precisely so that every dimensional consumer
+can multiply it through without interpreting it. A factor is structured, and
+each consumer has to interpret it. Three did not:
+
+- `base_signature` and `to_base_form` gained a `one` term, so `5 k/s`
+  stopped normalizing against `hertz` and a working conversion became
+  `ConversionNotFound`.
+- `factors_by_dimension` raised `ValueError` for two scaled unities sharing
+  `Dimension(none)`, on a path `Graph._convert_products` takes.
+- Exempting the unity from those fixed the refusal and then *lost the
+  scale*: `100 centi-unity × metre` converted to `<100.0 m>` where it must be
+  `<1.0 m>`, wrong a hundredfold and silent.
+
+The general lesson is narrower than "do not move state": moving a value from
+a representation every consumer handles uniformly into one each consumer must
+interpret turns one change into an audit of every consumer. The rendering was
+the only consumer that needed the symbol, so the symbol is what moved.
+
+Reconstructing the scale *from* `canonical_scale` is the other alternative,
+and is rejected on the record: the float is exact but the symbol is not
+recoverable from it, unnamed powers would need the logarithm inverted with a
+rule for which base to prefer, and a residual left by cancellation is
 indistinguishable from an absorbed prefix of the same value. #395 declined
 resolving a unit by its rendered form for the same reason.
 
-The defect was also wider than the bullet or the issue states. Absorption
-never checked whether the unity was alone, so a scaled unity standing beside
-a genuine unit was dropped too, and there the rendering did not merely omit
-the scale but contradicted the magnitude by it: `<100.0 m>` for a quantity
-whose base value is 1.0 metre, `<5.0 1/s>` for one whose base value is 5000
-per second.
+### Wider than the bullet or the issue states
+
+Absorption never checked whether the unity was alone, so a scaled unity
+standing beside a genuine unit was dropped too, and there the rendering did
+not merely omit the scale but contradicted the magnitude by it: `<100.0 m>`
+for a quantity whose base value is 1.0 metre, `<5.0 1/s>` for one whose base
+value is 5000 per second.
 
 ## Open
 
