@@ -160,30 +160,36 @@ class TestCanonicalFormInvariants(unittest.TestCase):
 
 
 class TestDimensionlessAbsorption(unittest.TestCase):
-    """A dropped *unity* factor composes its scale into canonical_scale.
+    """Only the *identity* is dropped, and it composes an exact 1.0.
 
-    Only the multiplicative identity is dropped. #318 keeps a dimension-one
-    factor that names a quantity -- a currency, and after the 3.0.0 retirement
-    every count and ratio unit -- so these cases use the anonymous unity, which
-    is what they were always about.
+    #318 keeps a dimension-one factor that names a quantity -- a currency,
+    and after the 3.0.0 retirement every count and ratio unit -- so these
+    cases use the anonymous unity, which is what they were always about.
+    #407 narrowed the drop further: the unity at ``Scale.one`` is the
+    identity and folds, and a unity carrying any other scale survives,
+    because that scale is the whole of what it denotes.
     """
 
     def setUp(self):
         self.dimensionless = Unit(name="", dimension=NONE, aliases=())
 
-    def test_scaled_dimensionless_absorbs_into_canonical_scale(self):
-        # A dimensionless factor with a non-unit scale is dropped from
-        # ``factors`` but its scale^exp is folded into canonical_scale.
+    def test_scaled_dimensionless_survives_as_a_factor(self):
+        # It was dropped with its scale folded into canonical_scale until
+        # #407, which left the magnitude right and nothing to render it.
         r = UnitFactor(self.dimensionless, Scale.kilo)
         u = UnitProduct({r: 1.0})
-        self.assertEqual(u.factors, {})
-        self.assertAlmostEqual(u.canonical_scale, 1000.0)
+        self.assertEqual(u.factors, {r: 1.0})
+        self.assertEqual(u.canonical_scale, 1.0)
+        self.assertEqual(u.shorthand, "k")
+        self.assertAlmostEqual(u.fold_scale(), 1000.0)
 
-    def test_absorption_respects_exponent(self):
+    def test_the_exponent_rides_on_the_surviving_factor(self):
         r = UnitFactor(self.dimensionless, Scale.kilo)
         u = UnitProduct({r: 2.0})
-        self.assertEqual(u.factors, {})
-        self.assertAlmostEqual(u.canonical_scale, 1_000_000.0)
+        self.assertEqual(u.factors, {r: 2.0})
+        self.assertEqual(u.canonical_scale, 1.0)
+        self.assertEqual(u.shorthand, "k\u00b2")
+        self.assertAlmostEqual(u.fold_scale(), 1_000_000.0)
 
     def test_unit_scale_dimensionless_absorbs_to_one(self):
         # A dim=NONE factor with Scale.one carries scale=1, so absorption
@@ -275,13 +281,15 @@ class TestCanonicalScaleSeed(unittest.TestCase):
         self.assertEqual(u.factors, {})
         self.assertAlmostEqual(u.canonical_scale, 3.5)
 
-    def test_seed_composes_with_dimensionless_absorption(self):
-        # Seed multiplies with the absorbed-dimensionless scale.
+    def test_seed_composes_with_a_surviving_scaled_unity(self):
+        # The seed stays in ``canonical_scale`` and the unity's own scale
+        # stays on the factor; the magnitude is their product either way.
         dimensionless = Unit(name="", dimension=NONE, aliases=())  # the unity
         r = UnitFactor(dimensionless, Scale.kilo)
         u = UnitProduct({r: 1.0}, canonical_scale=2.0)
-        self.assertEqual(u.factors, {})
-        self.assertAlmostEqual(u.canonical_scale, 2000.0)
+        self.assertEqual(u.factors, {r: 1.0})
+        self.assertAlmostEqual(u.canonical_scale, 2.0)
+        self.assertAlmostEqual(u.fold_scale(), 2000.0)
 
     def test_seed_propagates_on_cross_scale_product(self):
         # Cross-scale variants survive as distinct factors; the seed

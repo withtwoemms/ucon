@@ -73,11 +73,17 @@ class TestTheUnityStillFolds:
         assert units.one.shorthand == ''
         assert units.none.shorthand == ''
 
-    def test_a_scaled_unity_folds_into_canonical_scale(self):
+    def test_a_scaled_unity_survives_beside_a_real_factor(self):
+        # It folded until #407, which left ``<50 1/h>`` standing for a
+        # quantity whose base value is a hundredth of that.
         p = UnitProduct({UnitFactor(units.none, Scale.centi): 1.0,
                          UnitFactor(units.hour, Scale.one): -1.0})
-        assert p.factors.keys() == {UnitFactor(units.hour, Scale.one)}
-        assert p.canonical_scale == pytest.approx(0.01)
+        assert p.factors.keys() == {UnitFactor(units.none, Scale.centi),
+                                    UnitFactor(units.hour, Scale.one)}
+        assert p.canonical_scale == pytest.approx(1.0)
+        assert p.shorthand == 'c/h'
+        assert p.dimension == (units.hour.dimension ** -1)
+        assert Number(50.0, p).to_base().quantity == pytest.approx(0.5 / 3600.0)
 
 
 class TestMagnitudeIsPreserved:
