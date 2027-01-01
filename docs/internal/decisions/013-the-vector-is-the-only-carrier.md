@@ -1,6 +1,6 @@
 # 013 — The vector is the only carrier
 
-**Status:** Proposed (2026-10-15); corrections from a five-perspective adversarial review incorporated 2026-10-17; **§2's `Scale` member count superseded 2026-11-22** — see [§Amendment](#amendment-2026-11-22)
+**Status:** Proposed (2026-10-15); corrections from a five-perspective adversarial review incorporated 2026-10-17; **§2's `Scale` member count superseded 2026-11-22**, see [§Amendment](#amendment-2026-11-22); **that amendment's rendering bullet corrected 2027-01-01**, see [§Amendment](#amendment-2027-01-01)
 **Superseded by:** [014](014-counting-is-not-measuring.md) (**Accepted 2026-12-24**) **in part** — the §2 disposition of `currency` and `count`, and the §3 *absorption* route, are replaced by a count signature beside the metric vector; §1's independence veto, §4 and §5 are retained there unchanged. 014 also demotes `information` out of the basis, so the §3 premise that the basis is already SI-plus-one no longer holds: the metric basis closes at the seven SI base quantities.
 **Supersedes:** [`005-pseudo-dimension-tuple-values.md`](005-pseudo-dimension-tuple-values.md) in full;
 [`011-currency-kinds-and-contexts.md`](011-currency-kinds-and-contexts.md) in full (its context and
@@ -524,10 +524,57 @@ is now satisfied. Two things remain open and are unaffected:
 - Whether 10⁻⁴ should also carry a *name*. `‱` would be terminology this
   project coins rather than represents, so the amendment takes no position
   beyond removing the obligation.
-- **Rendering.** `Number(50.0, UnitFactor(one, Scale.of(10, -4)))` renders
-  `<50.0>`, dropping the scale, because `one` has an empty shorthand. The
-  rendering table for scales on unity is still owed, and is still carried on
-  the roadmap's v2.5.0 row.
+- **Rendering.** Still open at the time of this amendment, and closed at
+  v2.5.0; see [§Amendment (2027-01-01)](#amendment-2027-01-01).
+
+## Amendment (2027-01-01)
+
+**The Decision is unchanged.** This corrects the *Rendering* bullet of the
+2026-11-22 amendment, which misread the defect and therefore named the wrong
+remedy.
+
+### What that bullet claimed
+
+That `Number(50.0, UnitFactor(one, Scale.of(10, -4)))` renders `<50.0>`
+because `one` has an empty shorthand, and that a rendering table for scales
+on unity was owed.
+
+### What is the case
+
+Both halves were wrong, and the example is the tell.
+
+A bare `UnitFactor` renders the scale correctly. `UnitFactor.shorthand`
+prepends the prefix to the unit's own shorthand, and the unity's shorthand is
+empty, so the prefix is all that remains: `<50.0 10^-4>`, and `<50.0 c>` for
+a named prefix. The empty shorthand is what makes this *work*, not what
+breaks it.
+
+The scale was lost one layer up, in `UnitProduct`, and for an unrelated
+reason: construction absorbed every unity factor into `canonical_scale`,
+which is a `float`. The magnitude survived and the symbol went with the
+factor, so the renderer had nothing left to render. Named and unnamed
+prefixes were affected identically, which rules out a missing symbol as the
+cause.
+
+So no table was owed. [#407](https://github.com/withtwoemms/ucon/issues/407)
+narrowed the absorption instead: the unity *at* `Scale.one` is the
+multiplicative identity and still folds, while a unity carrying any other
+scale survives as a factor, because that scale is the whole of what it
+denotes. Rendering then needed no change at all.
+
+Reconstructing the scale from `canonical_scale` was the alternative and is
+rejected on the record: the float is exact but the symbol is not recoverable
+from it, unnamed powers would need the logarithm inverted with a rule for
+which base to prefer, and a residual left by cancellation is
+indistinguishable from an absorbed prefix of the same value. #395 declined
+resolving a unit by its rendered form for the same reason.
+
+The defect was also wider than the bullet or the issue states. Absorption
+never checked whether the unity was alone, so a scaled unity standing beside
+a genuine unit was dropped too, and there the rendering did not merely omit
+the scale but contradicted the magnitude by it: `<100.0 m>` for a quantity
+whose base value is 1.0 metre, `<5.0 1/s>` for one whose base value is 5000
+per second.
 
 ## Open
 

@@ -158,6 +158,64 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A scale on the unity survives into the rendered product** (#407,
+  `ucon/core/_types.py`). `UnitProduct` absorbed every unity factor into
+  `canonical_scale`, which is a `float`. The magnitude came out right and the
+  symbol went with the factor, so four quantities five orders of magnitude
+  apart all printed `<50.0>`:
+
+  | product | printed | `to_base()` |
+  |---|---|---|
+  | `centi` on unity | `<50.0>` | `0.5` |
+  | `milli` on unity | `<50.0>` | `0.05` |
+  | `micro` on unity | `<50.0>` | `5e-05` |
+  | `10^-4` on unity | `<50.0>` | `0.005` |
+
+  **Wider than reported.** Absorption never checked whether the unity stood
+  alone, so a scaled unity beside a genuine unit was dropped too, and there
+  the rendering did not merely omit the scale but contradicted the magnitude
+  by it: `<100.0 m>` for a quantity whose base value is 1.0 metre, and
+  `<5.0 1/s>` for one whose base value is 5000 per second. Those now print
+  `<100.0 c·m>` and `<5.0 k/s>`.
+
+  **The remedy is not a rendering table.** A bare `UnitFactor` rendered the
+  scale correctly all along, because `UnitFactor.shorthand` prepends the
+  prefix to the unit's own shorthand and the unity's is empty, leaving just
+  the prefix. Named and unnamed prefixes were affected identically, which
+  rules out a missing symbol as the cause. So absorption is narrowed instead:
+  the unity *at* `Scale.one` is the multiplicative identity and still folds,
+  while a unity carrying any other scale survives as a factor, because that
+  scale is the whole of what it denotes. Rendering needed no change.
+
+  Reconstructing the scale from `canonical_scale` was the alternative and is
+  declined on the record. The float is exact but the symbol is not recoverable
+  from it: named prefixes would return by table lookup, #390's exact unnamed
+  powers need the logarithm inverted plus a rule for which base to prefer, and
+  a residual left by *cancellation* is indistinguishable from an absorbed
+  prefix of the same value. #395 declined resolving a unit by its rendered
+  form for the same reason.
+
+  Three consequences.
+
+  **`canonical_scale` now has three sources rather than four.** Step 2's
+  absorption folds only `Scale.one`, whose contribution is an exact `1.0`, so
+  the term is gone from the composition. A non-unity residual still arises
+  only from a Step-4 cancellation, a flattened nested product, or a
+  caller-supplied seed, which is what #388's invariant 4d describes.
+
+  **The exponent rides on the factor.** `kilo` on unity squared is
+  `k²` with `fold_scale()` of `1e6`, where it was an empty product carrying
+  `1e6` in `canonical_scale`. Idempotence holds either way:
+  `UnitProduct(u.factors, u.canonical_scale) == u`.
+
+  **Four tests changed contract rather than breaking.** They pinned "a scaled
+  unity folds into `canonical_scale`", which is the defect stated as a
+  guarantee. No other test in the suite moved.
+
+  This is the construct [ADR 013] names as the migration target for the six
+  linear ratio units now on rung two, so the rendering had to be right before
+  the v3.0.0 retirement asks callers to adopt it.
+
 - **Declared names resolve ahead of prefix decomposition** (#467,
   `ucon/resolver.py`, `ucon/comprehensive.ucon.toml`). `_lookup_factor`
   attempted decomposition before direct lookup, so any declared alias that
