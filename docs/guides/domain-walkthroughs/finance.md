@@ -91,15 +91,29 @@ bp = Number(50.0, UnitFactor(units.one, Scale.of(10, -4)))
 print(bp)       # <50.0 10^-4>
 
 pct = Number(50.0, UnitFactor(units.one, Scale.centi))
-print(pct)      # <50.0 c>
+print(pct)      # <50.0 10^-2>
 ```
 
-!!! note "One rendering gap, closing in v2.5.0"
-    A scale on unity renders correctly on a `UnitFactor` and is dropped one
-    layer up by `UnitProduct`, which is what arithmetic produces. A product
-    carrying `Scale.of(10, -4)` on unity prints `<50.0>` while `to_base()`
-    correctly returns `0.005`. Named prefixes are affected identically. This is
-    [#407](https://github.com/withtwoemms/ucon/issues/407) and lands in v2.5.0.
+Arithmetic yields a `UnitProduct` rather than a `UnitFactor`, and the scale
+carries through that too:
+
+```python
+from ucon import UnitProduct
+
+pct = Number(50.0, UnitProduct({UnitFactor(units.one, Scale.centi): 1.0}))
+print(pct)                      # <50.0 10^-2>
+print(pct * 2.0)                # <100.0 10^-2>
+print(pct * units.meter(3.0))   # <150.0 cm>, to_base 1.5 m
+```
+
+Until v2.5.0 a product dropped the scale: the first two printed `<50.0>` and
+`<100.0>`, and the third `<150.0 m>` for a quantity whose base value is 1.5
+metres ([#407](https://github.com/withtwoemms/ucon/issues/407)). A prefix
+is rendered attached to a unit symbol or not at all: `cm` reads back as a
+centimetre, where a standalone `c` reads as coulomb. With no unit to attach
+to, the scale renders as its power. Scales absorbed from several unity
+factors compose, so `50 × 10^-2` times `3 m` reads `<150.0 10^-5>` rather
+than stacking two prefixes.
 
 ### Pseudo-Dimension Safety
 

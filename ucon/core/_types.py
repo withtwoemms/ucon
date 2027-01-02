@@ -78,8 +78,59 @@ from ucon.kinds.types import JoinPolicy, Kind
 #: ``""`` is the anonymous unity constructed in code (``units.none``); ``one``
 #: is the catalog's canonical unity (#307). Both fold into ``canonical_scale``
 #: in a product; any *other* dimension-one unit is a distinguishable symbol
-#: and survives as a factor (#318).
+#: and survives as a factor (#318). See :func:`_absorbs_into_scale`.
 _UNITY_NAMES = frozenset({"", "one"})
+
+
+def _absorbs_into_scale(factor) -> bool:
+    """Whether a factor folds into ``canonical_scale`` rather than surviving.
+
+    Keyed on identity, not on anonymity: #307 named the canonical unity
+    ``one``, so "unnamed" stopped being a usable proxy for "is the
+    identity". A dimension-one unit that *names* a quantity -- a currency,
+    and after the 3.0.0 retirement every count and ratio unit -- is a
+    distinguishable symbol, so it survives as a factor (#318).
+
+    The unity folds **whatever scale it carries**, which is what keeps
+    every dimensional consumer of ``factors`` ignorant of it. That was
+    measured the hard way: letting a scaled unity survive instead, so the
+    renderer could see it, silently broke two of those consumers. See
+    :attr:`UnitProduct._absorbed_scale`, which is how #407 gets the symbol
+    to the renderer without moving the value.
+    """
+    return factor.dimension == NONE and factor.name in _UNITY_NAMES
+
+
+def _carry_absorbed(result, *operands, divisor=None) -> None:
+    """Compose operands' absorbed-scale symbols onto ``result``.
+
+    The arithmetic operators multiply ``canonical_scale`` onto an
+    already-constructed product, after ``__init__`` has decided whether a
+    symbol accounts for the whole residual. Each such site re-runs that
+    decision here rather than letting the symbol silently drop, which is
+    what made ``<50 c> * <3 m>`` render ``<150.0>``.
+
+    Same rule as the constructor's: keep the composition only where it
+    accounts for the whole of ``canonical_scale``, and only where ``Scale``
+    arithmetic represented it exactly. Cross-base compositions -- ``kibi``
+    against ``centi`` -- do not, and fall back to rendering no symbol.
+    """
+    composed = Scale.one
+    for operand, inverted in [(o, False) for o in operands] + \
+            ([(divisor, True)] if divisor is not None else []):
+        symbol = getattr(operand, '_absorbed_scale', None)
+        if symbol is None:
+            if getattr(operand, 'canonical_scale', 1.0) != 1.0:
+                return  # a residual with no symbol; nothing honest to render
+            continue
+        try:
+            composed = composed / symbol if inverted else composed * symbol
+        except Exception:  # noqa: BLE001 -- unrenderable, not unrepresentable
+            return
+    if (composed is not Scale.one
+            and float(composed.value.evaluated) == result.canonical_scale):
+        result._absorbed_scale = composed
+
 
 #: Linear ratio units that [ADR 013] retires in favour of a ``Scale`` on the
 #: unity unit, paired with the scale that replaces each. Rung one warned here
@@ -1316,6 +1367,13 @@ class UnitFactor:
             base = self.name
 
         prefix = "" if self.scale is Scale.one else self.scale.shorthand
+        if prefix and not base:
+            # The unity renders as nothing, so the prefix would stand alone,
+            # and a standalone prefix is not a unit symbol: ``c`` parses as
+            # coulomb, ``T`` as tesla. The explicit power cannot collide
+            # with a unit, and is already how an unnamed scale renders
+            # (#407).
+            return str(self.scale.value.exponent)
         return f"{prefix}{base}".strip()
 
     # ------------- Identity & hashing -------------------------------------
@@ -1384,6 +1442,29 @@ class UnitProduct:
     #: canonicalization. See :attr:`Unit.default_kind`.
     default_kind: 'str | None' = None
 
+    #: The ``Scale`` of an absorbed unity, for rendering only (#407).
+    #:
+    #: A scaled unity folds into :attr:`canonical_scale`, which is a
+    #: ``float``: the magnitude survives and the symbol does not, so three
+    #: quantities orders of magnitude apart all rendered ``<50.0>``. This
+    #: field is the same absorption composed in ``Scale`` rather than in
+    #: ``float``, recorded at construction from what the constructor
+    #: already holds. It is **not** reconstructed from
+    #: ``canonical_scale``: that float is exact but its symbol is not
+    #: recoverable from it, and a cancellation residual of the same value
+    #: would be indistinguishable from an absorbed prefix.
+    #:
+    #: Read by :attr:`shorthand` and by nothing else. Letting the scaled
+    #: unity *survive as a factor* instead was tried and reverted: every
+    #: dimensional consumer of ``factors`` then has to fold a scale it
+    #: previously never saw, and two of them silently did not.
+    #:
+    #: ``None`` wherever the symbol would not account for the whole of
+    #: ``canonical_scale`` -- a cancellation residual, an inherited one or
+    #: a caller seed beside it, or a cross-base composition ``Scale``
+    #: cannot represent exactly. Those render as they did before.
+    _absorbed_scale: 'Scale | None' = None
+
     def __init__(self, factors: dict[Unit, float], canonical_scale: float = 1.0):
         """
         Build a canonical UnitProduct with UnitFactor keys, preserving
@@ -1393,11 +1474,11 @@ class UnitProduct:
         ----------
         factors
             Mapping of Unit / UnitFactor / nested UnitProduct keys to
-            exponents. Canonicalized in place: dimensionless factors are
-            absorbed into ``canonical_scale``, zero-exponent factors are
-            dropped, same-scale variants collapse per the Step 4 rules
-            below. Cross-scale variants (e.g. ``mg`` and ``kg``) are
-            distinct UnitFactors and both survive.
+            exponents. Canonicalized in place: the unity at
+            :attr:`Scale.one` is absorbed into ``canonical_scale``,
+            zero-exponent factors are dropped, same-scale variants collapse
+            per the Step 4 rules below. Cross-scale variants (e.g. ``mg``
+            and ``kg``) are distinct UnitFactors and both survive.
         canonical_scale
             Seed value composed into the final canonical_scale. Defaults
             to ``1.0`` so existing single-argument call sites are
@@ -1409,11 +1490,15 @@ class UnitProduct:
         --------------------------------------
         On return, ``factors`` contains at most one entry per distinct
         ``UnitFactor`` — i.e. per ``(unit_name, dimension, aliases,
-        scale)`` tuple. No dimensionless factor survives (absorbed into
-        ``canonical_scale``), no zero-exponent factor survives. The
-        ``canonical_scale`` field is ``1.0`` whenever ``factors`` is
-        non-empty; a non-1.0 value is permitted only on fully-cancelled
-        dimensionless products.
+        scale)`` tuple. No unity factor at :attr:`Scale.one` survives
+        (absorbed into ``canonical_scale``), no zero-exponent factor
+        survives. The ``canonical_scale`` field is ``1.0`` whenever
+        ``factors`` is non-empty; a non-1.0 value is permitted only on
+        fully-cancelled dimensionless products.
+
+        A unity carrying any *other* scale survives as a factor, because
+        that scale is the whole of what it denotes and absorption would
+        leave only a float with nothing to render it (#407).
 
         Cross-scale variants of the same base unit (e.g. ``mg`` and
         ``kg``) are distinct UnitFactors and both survive. This
@@ -1424,7 +1509,9 @@ class UnitProduct:
         Key principles:
         - Never canonicalize scale (no implicit preference for Scale.one).
         - Same-scale duplicates collapse; cross-scale variants survive.
-        - Scale is part of the identity of a UnitFactor, not metadata.
+        - Scale is part of the identity of a UnitFactor, not metadata,
+          which is why absorbing a scaled unity lost information the
+          product had no other place to keep.
         """
 
         self.name = ""
@@ -1437,7 +1524,7 @@ class UnitProduct:
                 if isinstance(key, Unit) and not isinstance(key, UnitFactor):
                     key = UnitFactor(key, Scale.one)
                 if isinstance(key, UnitFactor) \
-                        and (key.dimension != NONE or key.name not in _UNITY_NAMES) \
+                        and not _absorbs_into_scale(key) \
                         and abs(exp) > 1e-12:
                     self.factors = {key: exp}
                     # canonical_scale must be 1.0 when factors is non-empty
@@ -1460,8 +1547,8 @@ class UnitProduct:
                 if isinstance(k1, Unit) and not isinstance(k1, UnitFactor):
                     k1 = UnitFactor(k1, Scale.one)
                 if (isinstance(k0, UnitFactor) and isinstance(k1, UnitFactor)
-                        and (k0.dimension != NONE or k0.name not in _UNITY_NAMES)
-                        and (k1.dimension != NONE or k1.name not in _UNITY_NAMES)
+                        and not _absorbs_into_scale(k0)
+                        and not _absorbs_into_scale(k1)
                         and abs(e0) > 1e-12 and abs(e1) > 1e-12
                         and k0 != k1):
                     self.factors = {k0: e0, k1: e1}
@@ -1519,21 +1606,28 @@ class UnitProduct:
         # a non-unit scale (e.g., a scaled ``Scale.one`` placeholder). The
         # canonical contract treats them as composing into
         # ``canonical_scale`` rather than being silently discarded.
+        #
+        # ``absorbed_symbol`` is the same composition done in ``Scale``
+        # rather than in ``float``, so the renderer keeps a symbol for what
+        # the value side folds away (#407). It is not a second source of
+        # magnitude: ``canonical_scale`` remains the only one.
         absorbed_dimensionless_scale: float = 1.0
+        absorbed_symbol: 'Scale | None' = Scale.one
         simplified: dict[UnitFactor, float] = {}
         for fu, exp in merged.items():
             if abs(exp) < 1e-12:
                 continue
-            if fu.dimension == NONE and fu.name in _UNITY_NAMES:
+            if _absorbs_into_scale(fu):
                 # Only the *unity* folds into ``canonical_scale``. A
                 # dimension-one unit that names a quantity -- a currency, and
                 # after the 3.0.0 retirement every count and ratio unit -- is a
                 # distinguishable symbol, so it survives as a factor (#318).
-                #
-                # Keyed on identity, not on anonymity: #307 named the canonical
-                # unity ``one``, so "unnamed" stopped being a usable proxy for
-                # "is the identity".
                 absorbed_dimensionless_scale *= fu.scale.value.evaluated ** exp
+                if absorbed_symbol is not None:
+                    try:
+                        absorbed_symbol = absorbed_symbol * (fu.scale ** exp)
+                    except Exception:  # noqa: BLE001 -- unrenderable, not unrepresentable
+                        absorbed_symbol = None
                 continue
             simplified[fu] = exp
 
@@ -1618,6 +1712,19 @@ class UnitProduct:
             * canonical_scale
         )
 
+        # Keep the absorbed scale's *symbol* only where it accounts for the
+        # whole residual, so what the shorthand shows times what the factors
+        # show is always the magnitude. Compared on the float side because
+        # ``Exponent.evaluated`` is an exact ``int`` for large powers and
+        # ``10**24 != 1e24``, which silently dropped the symbol from
+        # ``yotta`` upward. A cancellation residual, an
+        # inherited one or a caller seed beside it leaves the symbol off,
+        # which is what every such product rendered before #407 anyway.
+        if (absorbed_symbol is not None
+                and absorbed_symbol is not Scale.one
+                and float(absorbed_symbol.value.evaluated) == self.canonical_scale):
+            self._absorbed_scale = absorbed_symbol
+
         # -----------------------------------------------------
         # Step 5 — Derive dimension via exponent algebra
         # -----------------------------------------------------
@@ -1665,6 +1772,27 @@ class UnitProduct:
             else:
                 den.append(part + fmt_exp(-power))
 
+    @staticmethod
+    def _compose_exactly(scale: "Scale", factor: "UnitFactor") -> "Scale | None":
+        """``scale`` folded onto ``factor``'s own prefix, or ``None``.
+
+        ``None`` where ``Scale`` arithmetic cannot represent the composition
+        exactly. A cross-base pairing is the case that matters: ``__mul__``
+        returns the nearest single prefix rather than the product, so
+        ``kibi * centi`` is ``deca`` and not 10.24. Attaching that prefix to
+        a unit symbol would put a wrong magnitude on the symbol, which is the
+        class of defect this rendering exists to remove, so it renders as an
+        explicit power instead.
+        """
+        try:
+            composed = scale * factor.scale
+        except Exception:  # noqa: BLE001 -- unrenderable, not unrepresentable
+            return None
+        want = float(scale.value.evaluated) * float(factor.scale.value.evaluated)
+        if float(composed.value.evaluated) != want:
+            return None
+        return composed
+
     @property
     def shorthand(self) -> str:
         """
@@ -1686,15 +1814,33 @@ class UnitProduct:
         if cached is not None:
             return cached
 
+        absorbed = self._absorbed_scale
+
         if not self.factors:
-            result = "1"
+            result = str(absorbed.value.exponent) if absorbed is not None else "1"
         else:
+            host: 'UnitFactor | None' = None
+            composed: 'Scale | None' = None
+            if absorbed is not None:
+                for fu, power in self.factors.items():
+                    if power != 1.0:
+                        continue
+                    composed = self._compose_exactly(absorbed, fu)
+                    if composed is not None:
+                        host = fu
+                        break
+
             num: list[str] = []
             den: list[str] = []
 
             for u, power in self.factors.items():
-                self._append(u, power, num, den)
+                if u is host:
+                    self._append(UnitFactor(u.unit, composed), power, num, den)
+                else:
+                    self._append(u, power, num, den)
 
+            if absorbed is not None and host is None:
+                num.insert(0, str(absorbed.value.exponent))
             numerator = "·".join(num) or "1"
             denominator = "·".join(den)
             if not denominator:
@@ -1855,6 +2001,7 @@ class UnitProduct:
             result = UnitProduct(combined)
             # Propagate residual scale factor from self
             result.canonical_scale *= self.canonical_scale
+            _carry_absorbed(result, self)
             return result
 
         if isinstance(other, UnitProduct):
@@ -1865,6 +2012,7 @@ class UnitProduct:
             # Propagate residual scale factors from both operands
             result.canonical_scale *= self.canonical_scale
             result.canonical_scale *= other.canonical_scale
+            _carry_absorbed(result, self, other)
             return result
 
         if isinstance(other, Scale):
@@ -1919,6 +2067,7 @@ class UnitProduct:
             result = UnitProduct(combined)
             # Propagate residual scale factor from self
             result.canonical_scale *= self.canonical_scale
+            _carry_absorbed(result, self)
             return result
 
         if isinstance(other, Unit):
@@ -1928,6 +2077,7 @@ class UnitProduct:
             result = UnitProduct(combined)
             # Propagate residual scale factor from self
             result.canonical_scale *= self.canonical_scale
+            _carry_absorbed(result, self)
             return result
 
         return NotImplemented
@@ -1939,6 +2089,7 @@ class UnitProduct:
             result = UnitProduct(combined)
             # Propagate residual scale factor from self
             result.canonical_scale *= self.canonical_scale
+            _carry_absorbed(result, self)
             return result
 
         if isinstance(other, UnitProduct):
@@ -1949,6 +2100,7 @@ class UnitProduct:
             # Propagate residual: self's residual divided by other's residual
             result.canonical_scale *= self.canonical_scale
             result.canonical_scale /= other.canonical_scale
+            _carry_absorbed(result, self, divisor=other)
             return result
 
         return NotImplemented

@@ -158,6 +158,117 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A scale on the unity reaches the rendered product** (#407,
+  `ucon/core/_types.py`). `UnitProduct` absorbs a unity factor into
+  `canonical_scale`, which is a `float`. The magnitude came out right and the
+  symbol went with the factor, so four quantities five orders of magnitude
+  apart all printed `<50.0>`:
+
+  | product | printed | `to_base()` |
+  |---|---|---|
+  | `centi` on unity | `<50.0>` | `0.5` |
+  | `milli` on unity | `<50.0>` | `0.05` |
+  | `micro` on unity | `<50.0>` | `5e-05` |
+  | `10^-4` on unity | `<50.0>` | `0.005` |
+
+  **Wider than reported.** Absorption never checked whether the unity stood
+  alone, so a scaled unity beside a genuine unit was dropped too, and there
+  the rendering did not merely omit the scale but contradicted the magnitude
+  by it: `<100.0 m>` for a quantity whose base value is 1.0 metre, and
+  `<5.0 1/s>` for one whose base value is 5000 per second. Those now print
+  `<100.0 cm>` and `<5.0 10^3/s>`.
+
+  **The prefix attaches to a unit symbol; it is never rendered alone.**
+  Emitting it as its own token was implemented first and reverted. SI does
+  not permit a standalone prefix symbol, and ucon's unit namespace does:
+  `c·m` parses as coulomb-metre, `T·m` as tesla-metre, `Mi·m` as
+  mile-metre. Over all 7140 products of a scaled unity with a catalog unit,
+  re-reading each rendering and comparing in base form:
+
+  | rendering | reads back as the same quantity | wrong number | wrong quantity | unparseable |
+  |---|---|---|---|---|
+  | before (scale dropped) | 87 | 6933 | 120 | 0 |
+  | as its own token (`c·m`) | 0 | 0 | 3995 | 3145 |
+  | attached (`cm`) | 6725 | 119 | 86 | 210 |
+
+  A wrong number in a sound dimension is the error class dimensional
+  analysis still catches; a sound dimension on the wrong quantity is the one
+  it cannot. The attached form coins no notation: it emits exactly the
+  string a bare scaled factor has always rendered, identically in all 7140
+  cases with an identical re-read verdict, so every collision it can reach
+  is one the catalog already had. Its residual failures are those
+  pre-existing collisions (`cd` for centi-day against candela), parser
+  precedence on a prefixed compound symbol, and #390's explicit-power
+  notation, which has no parser support in either direction.
+
+  Where there is no factor of unit power to attach to, the scale renders as
+  that explicit power. `centi` on `m²` is not `(cm)²`, and `kilo` on
+  `s^-1` is not `k/s`, which inverts the scale and reads as kelvin; both
+  render `10^-2·m²` and `10^3/s`. A cross-base attachment is refused for
+  the same reason: `kibi * centi` returns `deca`, 10.0, for a true 10.24.
+
+  **The remedy is not a rendering table.** A bare `UnitFactor` rendered the
+  scale correctly all along, because `UnitFactor.shorthand` prepends the
+  prefix to the unit's own shorthand and the unity's is empty, leaving just
+  the prefix. Named and unnamed prefixes were affected identically, which
+  rules out a missing symbol as the cause. `UnitProduct` now records the same
+  absorption a second time, composed in `Scale` rather than in `float`, on a
+  rendering-only `_absorbed_scale` field. **The value never leaves
+  `canonical_scale`**, so nothing that reads `factors` sees anything new; a
+  sweep of 31 products over eight surfaces (`factors`, `dimension`,
+  `base_signature`, `to_base_form`, `factors_by_dimension`, `as_unit`,
+  `simplify`, `to_base()`) finds `shorthand` the only one that differs.
+
+  **The obvious alternative regresses, and the tests record why it is not
+  taken.** Letting the scaled unity *survive as a factor* so the renderer
+  could see it was implemented first and reverted. `canonical_scale` is a
+  `float` precisely so every dimensional consumer can multiply it through
+  without interpreting it; a factor is structured, and each consumer has to.
+  Three did not: `base_signature` and `to_base_form` gained a `one` term, so
+  `5 k/s` stopped normalizing against `hertz` and a working conversion became
+  `ConversionNotFound`; `factors_by_dimension` raised `ValueError` for two
+  scaled unities, on a path `Graph._convert_products` takes; and exempting
+  the unity from those fixed the refusal and then lost the scale, converting
+  `100 centi-unity × metre` to `<100.0 m>` where it must be `<1.0 m>`, wrong
+  a hundredfold and silent.
+
+  Reconstructing the scale *from* `canonical_scale` is the other alternative,
+  and is declined. The float is exact but the symbol is not recoverable from
+  it: named prefixes would return by table lookup, #390's exact unnamed
+  powers need the logarithm inverted plus a rule for which base to prefer,
+  and a residual left by *cancellation* is indistinguishable from an absorbed
+  prefix of the same value. #395 declined resolving a unit by its rendered
+  form for the same reason.
+
+  Three consequences.
+
+  **The symbol renders only where it accounts for the whole residual.** A
+  caller-supplied seed, an inherited residual or a cancellation residual
+  beside it leaves the symbol off, which is what every such product rendered
+  before. So what the shorthand shows, times what the factors show, is always
+  the magnitude.
+
+  **Absorbed scales compose exactly where `Scale` can.** `centi` times
+  `milli` on unity renders `10^-5`, because v2.4.2 made same-base `Scale`
+  arithmetic exact. Cross-base
+  compositions cannot be represented exactly and render no symbol, as before.
+  The exactness test compares on the float side, since `Exponent.evaluated`
+  is an exact `int` for large powers and `10**24 != 1e24`.
+
+  **The arithmetic operators carry it.** They multiply `canonical_scale` onto
+  an already-constructed product, after `__init__` has decided about the
+  symbol, so each of those six sites re-runs that decision. Without it
+  `<50 c> * 2.0` printed `<100.0>`.
+
+  No existing test changed. `tests/ucon/core/test_unity_scale_rendering.py`
+  adds 273, including a structural guard asserting that `_absorbed_scale` is
+  named by exactly `__init__`, `_carry_absorbed` and `shorthand`, so a later
+  change cannot quietly route a rendering-only field into a value path.
+
+  This is the construct [ADR 013] names as the migration target for the six
+  linear ratio units now on rung two, so the rendering had to be right before
+  the v3.0.0 retirement asks callers to adopt it.
+
 - **Declared names resolve ahead of prefix decomposition** (#467,
   `ucon/resolver.py`, `ucon/comprehensive.ucon.toml`). `_lookup_factor`
   attempted decomposition before direct lookup, so any declared alias that
