@@ -225,6 +225,9 @@ make test                        # Run tests
 make test-all                    # Run tests across all Python versions
 ```
 
+`make docs` and `make docs-serve` use a separate `.ucon-3.12-docs`
+virtual environment so documentation builds do not remove test dependencies.
+
 When modifying `ucon/dimension.py` (adding/removing dimensions), regenerate the type stubs:
 
 ```bash
