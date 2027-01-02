@@ -1367,6 +1367,13 @@ class UnitFactor:
             base = self.name
 
         prefix = "" if self.scale is Scale.one else self.scale.shorthand
+        if prefix and not base:
+            # The unity renders as nothing, so the prefix would stand alone,
+            # and a standalone prefix is not a unit symbol: ``c`` parses as
+            # coulomb, ``T`` as tesla. The explicit power cannot collide
+            # with a unit, and is already how an unnamed scale renders
+            # (#407).
+            return str(self.scale.value.exponent)
         return f"{prefix}{base}".strip()
 
     # ------------- Identity & hashing -------------------------------------
@@ -1765,6 +1772,27 @@ class UnitProduct:
             else:
                 den.append(part + fmt_exp(-power))
 
+    @staticmethod
+    def _compose_exactly(scale: "Scale", factor: "UnitFactor") -> "Scale | None":
+        """``scale`` folded onto ``factor``'s own prefix, or ``None``.
+
+        ``None`` where ``Scale`` arithmetic cannot represent the composition
+        exactly. A cross-base pairing is the case that matters: ``__mul__``
+        returns the nearest single prefix rather than the product, so
+        ``kibi * centi`` is ``deca`` and not 10.24. Attaching that prefix to
+        a unit symbol would put a wrong magnitude on the symbol, which is the
+        class of defect this rendering exists to remove, so it renders as an
+        explicit power instead.
+        """
+        try:
+            composed = scale * factor.scale
+        except Exception:  # noqa: BLE001 -- unrenderable, not unrepresentable
+            return None
+        want = float(scale.value.evaluated) * float(factor.scale.value.evaluated)
+        if float(composed.value.evaluated) != want:
+            return None
+        return composed
+
     @property
     def shorthand(self) -> str:
         """
@@ -1787,19 +1815,32 @@ class UnitProduct:
             return cached
 
         absorbed = self._absorbed_scale
-        prefix = absorbed.shorthand if absorbed is not None else ""
 
         if not self.factors:
-            result = prefix or "1"
+            result = str(absorbed.value.exponent) if absorbed is not None else "1"
         else:
+            host: 'UnitFactor | None' = None
+            composed: 'Scale | None' = None
+            if absorbed is not None:
+                for fu, power in self.factors.items():
+                    if power != 1.0:
+                        continue
+                    composed = self._compose_exactly(absorbed, fu)
+                    if composed is not None:
+                        host = fu
+                        break
+
             num: list[str] = []
             den: list[str] = []
 
             for u, power in self.factors.items():
-                self._append(u, power, num, den)
+                if u is host:
+                    self._append(UnitFactor(u.unit, composed), power, num, den)
+                else:
+                    self._append(u, power, num, den)
 
-            if prefix:
-                num.insert(0, prefix)
+            if absorbed is not None and host is None:
+                num.insert(0, str(absorbed.value.exponent))
             numerator = "·".join(num) or "1"
             denominator = "·".join(den)
             if not denominator:

@@ -31,6 +31,22 @@ So the guards below are not about the rendering. They pin that an absorbed
 scale is invisible to every dimensional surface, which is the property the
 reverted design broke three times.
 
+**The prefix attaches to a unit symbol; it is never rendered alone.**
+Emitting it as its own token -- ``c·m`` -- was implemented first and
+reverted. SI does not permit a standalone prefix symbol, and the unit
+namespace does: ``c·m`` parses as coulomb-metre, ``T·m`` as tesla-metre,
+``Mi·m`` as mile-metre. Measured over the catalog, 3995 of 7140 such
+renderings named a *different physical quantity*, which in a
+dimensional-analysis library is worse than the wrong number it replaced:
+a wrong number in a sound dimension is still caught downstream, a sound
+dimension on the wrong quantity is not.
+
+Attaching instead emits exactly the string a bare scaled factor already
+renders -- ``UnitFactor(metre, centi)`` is ``cm`` either way -- so the
+rendering introduces no notation that did not already exist. Where there
+is no factor of unit power to attach to, the scale renders as an explicit
+power (``10^-2``), which no unit symbol can collide with.
+
 Reconstructing the scale *from* ``canonical_scale`` is the other
 alternative, and is declined: the float is exact but its symbol is not
 recoverable from it, #390's unnamed powers would need the logarithm
@@ -47,6 +63,7 @@ import pytest
 
 import ucon.core._types as _types
 from ucon import Number, Scale, UnitFactor, UnitProduct, units
+from ucon.resolver import parse_unit
 
 
 #: Units spanning base, derived, pseudo-dimensional and dimension-one.
@@ -74,7 +91,9 @@ class TestTheScaleReachesTheRendering:
     """Acceptance 1-3: named, unnamed and identity scales each render."""
 
     def test_a_named_prefix_renders(self):
-        assert str(Number(50.0, _unity(Scale.centi))) == '<50.0 c>'
+        # No factor to attach to, so the scale renders as its power rather
+        # than as a bare ``c``, which parses as coulomb.
+        assert str(Number(50.0, _unity(Scale.centi))) == '<50.0 10^-2>'
 
     def test_an_unnamed_power_renders_as_itself(self):
         # #390 renders an unnamed member as ``10^-4``; nothing here coins a
@@ -82,7 +101,7 @@ class TestTheScaleReachesTheRendering:
         assert str(Number(50.0, _unity(Scale.of(10, -4)))) == '<50.0 10^-4>'
 
     def test_a_binary_prefix_renders(self):
-        assert str(Number(50.0, _unity(Scale.kibi))) == '<50.0 Ki>'
+        assert str(Number(50.0, _unity(Scale.kibi))) == '<50.0 2^10>'
 
     def test_the_identity_renders_with_no_scale_noise(self):
         product = _unity(Scale.one)
@@ -97,13 +116,14 @@ class TestTheScaleReachesTheRendering:
         assert len(rendered) == 4, rendered
 
     @pytest.mark.parametrize('scale', list(Scale), ids=lambda s: s.name or s.shorthand)
-    def test_every_member_renders_its_own_prefix(self, scale):
+    def test_every_member_renders_its_own_power(self, scale):
         # Acceptance 2 and 4 together, over the whole enum. ``yotta`` upward
         # needs the exactness check done on the float side, since
         # ``Exponent.evaluated`` is an exact ``int`` there and
         # ``10**24 != 1e24``.
         product = _unity(scale)
-        assert product.shorthand == ('1' if scale is Scale.one else scale.shorthand)
+        assert product.shorthand == ('1' if scale is Scale.one
+                                     else str(scale.value.exponent))
 
     @pytest.mark.parametrize('scale', list(Scale), ids=lambda s: s.name or s.shorthand)
     def test_the_magnitude_matches_the_rendered_prefix(self, scale):
@@ -123,14 +143,16 @@ class TestTheCompoundCaseTheIssueDoesNotName:
     def test_a_scaled_unity_beside_a_unit_renders(self):
         product = _with_unity(units.meter, Scale.centi)
         # Was ``<100.0 m>`` for a quantity whose base value is 1.0 metre.
-        assert str(Number(100.0, product)) == '<100.0 c·m>'
+        assert str(Number(100.0, product)) == '<100.0 cm>'
         assert Number(100.0, product).to_base().quantity == pytest.approx(1.0)
 
     def test_a_scaled_unity_over_a_unit_renders(self):
         product = UnitProduct({UnitFactor(units.one, Scale.kilo): 1.0,
                                UnitFactor(units.second, Scale.one): -1.0})
         # Was ``<5.0 1/s>`` for a quantity whose base value is 5000 per second.
-        assert str(Number(5.0, product)) == '<5.0 k/s>'
+        # Nothing of unit power to attach ``kilo`` to -- ``k/s`` would read
+        # as kelvin per second -- so it renders as a power.
+        assert str(Number(5.0, product)) == '<5.0 10^3/s>'
         assert Number(5.0, product).to_base().quantity == pytest.approx(5000.0)
 
     def test_arithmetic_carries_the_symbol(self):
@@ -138,14 +160,13 @@ class TestTheCompoundCaseTheIssueDoesNotName:
         # product, after ``__init__`` has decided about the symbol, so each
         # such site re-runs that decision. Without it this printed ``<150.0>``.
         ratio = Number(50.0, _unity(Scale.centi))
-        assert str(ratio * 2.0) == '<100.0 c>'
-        assert str(ratio + ratio) == '<100.0 c>'
-        assert str(ratio * units.meter(2.0)) == '<100.0 c·m>'
+        assert str(ratio * 2.0) == '<100.0 10^-2>'
+        assert str(ratio + ratio) == '<100.0 10^-2>'
+        assert str(ratio * units.meter(2.0)) == '<100.0 cm>'
 
     def test_two_absorbed_scales_compose_exactly(self):
         # ``Scale`` arithmetic is exact within one base since v2.4.2, so
-        # centi times milli is ``10^-5`` and not a ``c·m`` that reads like
-        # centi-metre.
+        # centi times milli is ``10^-5``.
         product = Number(50.0, _unity(Scale.centi)) * Number(3.0, _unity(Scale.milli))
         assert str(product) == '<150.0 10^-5>'
         assert product.to_base().quantity == pytest.approx(0.0015)
@@ -176,6 +197,80 @@ class TestTheSymbolNeverSpeaksForSomethingElse:
         product = UnitProduct({}, 0.01)
         assert product._absorbed_scale is None
         assert product.shorthand == '1'
+
+
+class TestTheRenderingReadsBackAsTheSameQuantity:
+    """The prefix attaches to a unit symbol, so the string is re-readable.
+
+    Rendering the prefix as its own token put it in the unit namespace:
+    ``c·m`` is coulomb-metre, ``T·m`` is tesla-metre, ``Mi·m`` is
+    mile-metre. These pin that the attached form parses back to the same
+    physical quantity, compared in base form rather than by ``fold_scale``
+    -- ``kg`` and ``gram`` at ``kilo`` are the same mass against different
+    references, and only the base form says so.
+    """
+
+    @pytest.mark.parametrize('unit', SAMPLE_UNITS, ids=lambda u: u.name)
+    @pytest.mark.parametrize('scale', [Scale.centi, Scale.kilo, Scale.kibi],
+                             ids=lambda s: s.name)
+    def test_an_attached_prefix_parses_back_to_the_same_quantity(self, unit, scale):
+        product = _with_unity(unit, scale)
+        parsed = parse_unit(product.shorthand)
+        here = Number(1.0, product).to_base()
+        there = Number(1.0, parsed).to_base()
+        assert here.unit.base_signature == there.unit.base_signature
+        assert here.quantity == pytest.approx(there.quantity, rel=1e-9)
+
+    @pytest.mark.parametrize('unit', SAMPLE_UNITS, ids=lambda u: u.name)
+    @pytest.mark.parametrize('scale', SAMPLE_SCALES, ids=lambda s: s.name)
+    def test_the_rendering_is_the_one_a_bare_scaled_factor_already_gives(
+            self, unit, scale):
+        """The attached form coins no new notation.
+
+        ``UnitProduct({UnitFactor(metre, centi)})`` has always rendered
+        ``cm``. An absorbed ``centi`` beside a bare metre now renders the
+        same string, so every collision the rendering can reach is one that
+        the catalog already had, not one this fix introduced.
+        """
+        assert _with_unity(unit, scale).shorthand == UnitProduct(
+            {UnitFactor(unit, scale): 1.0}).shorthand
+
+    def test_a_prefix_is_never_rendered_on_its_own(self):
+        """No rendering is a bare prefix symbol, which would be a unit."""
+        for scale in Scale:
+            rendered = _unity(scale).shorthand
+            assert rendered == '1' or rendered == str(scale.value.exponent)
+            if scale is not Scale.one:
+                assert rendered != scale.shorthand or scale.shorthand.startswith(
+                    ('10^', '2^'))
+
+    def test_nothing_of_unit_power_to_attach_to_renders_a_power(self):
+        """Attaching to a squared or inverted factor would misstate it.
+
+        ``centi`` on ``m²`` is not ``(cm)²``, which is ``10^-4 m²``, and
+        ``kilo`` on ``s^-1`` is not ``k/s``, which both inverts the scale and
+        reads as kelvin.
+        """
+        squared = UnitProduct({UnitFactor(units.one, Scale.centi): 1.0,
+                               UnitFactor(units.meter, Scale.one): 2.0})
+        assert squared.shorthand == '10^-2·m²'
+        assert squared.fold_scale() == pytest.approx(0.01)
+
+        inverted = UnitProduct({UnitFactor(units.one, Scale.centi): 1.0,
+                                UnitFactor(units.second, Scale.one): -1.0})
+        assert inverted.shorthand == '10^-2/s'
+        assert inverted.fold_scale() == pytest.approx(0.01)
+
+    def test_a_cross_base_attachment_renders_a_power_instead(self):
+        """``Scale.__mul__`` is lossy across bases, so attaching is refused.
+
+        ``kibi * centi`` returns ``deca``, 10.0, for a true 10.24. Attaching
+        that would print a prefix worth 10 onto a factor worth 10.24.
+        """
+        product = UnitProduct({UnitFactor(units.one, Scale.kibi): 1.0,
+                               UnitFactor(units.meter, Scale.centi): 1.0})
+        assert product.fold_scale() == pytest.approx(10.24)
+        assert 'da' not in product.shorthand
 
 
 class TestNoDimensionalSurfaceSeesTheAbsorbedScale:

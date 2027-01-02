@@ -176,7 +176,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the rendering did not merely omit the scale but contradicted the magnitude
   by it: `<100.0 m>` for a quantity whose base value is 1.0 metre, and
   `<5.0 1/s>` for one whose base value is 5000 per second. Those now print
-  `<100.0 c·m>` and `<5.0 k/s>`.
+  `<100.0 cm>` and `<5.0 10^3/s>`.
+
+  **The prefix attaches to a unit symbol; it is never rendered alone.**
+  Emitting it as its own token was implemented first and reverted. SI does
+  not permit a standalone prefix symbol, and ucon's unit namespace does:
+  `c·m` parses as coulomb-metre, `T·m` as tesla-metre, `Mi·m` as
+  mile-metre. Over all 7140 products of a scaled unity with a catalog unit,
+  re-reading each rendering and comparing in base form:
+
+  | rendering | reads back as the same quantity | wrong number | wrong quantity | unparseable |
+  |---|---|---|---|---|
+  | before (scale dropped) | 87 | 6933 | 120 | 0 |
+  | as its own token (`c·m`) | 0 | 0 | 3995 | 3145 |
+  | attached (`cm`) | 6725 | 119 | 86 | 210 |
+
+  A wrong number in a sound dimension is the error class dimensional
+  analysis still catches; a sound dimension on the wrong quantity is the one
+  it cannot. The attached form coins no notation: it emits exactly the
+  string a bare scaled factor has always rendered, identically in all 7140
+  cases with an identical re-read verdict, so every collision it can reach
+  is one the catalog already had. Its residual failures are those
+  pre-existing collisions (`cd` for centi-day against candela), parser
+  precedence on a prefixed compound symbol, and #390's explicit-power
+  notation, which has no parser support in either direction.
+
+  Where there is no factor of unit power to attach to, the scale renders as
+  that explicit power. `centi` on `m²` is not `(cm)²`, and `kilo` on
+  `s^-1` is not `k/s`, which inverts the scale and reads as kelvin; both
+  render `10^-2·m²` and `10^3/s`. A cross-base attachment is refused for
+  the same reason: `kibi * centi` returns `deca`, 10.0, for a true 10.24.
 
   **The remedy is not a rendering table.** A bare `UnitFactor` rendered the
   scale correctly all along, because `UnitFactor.shorthand` prepends the
@@ -220,8 +249,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the magnitude.
 
   **Absorbed scales compose exactly where `Scale` can.** `centi` times
-  `milli` on unity renders `10^-5`, not a `c·m` that reads like centi-metre,
-  because v2.4.2 made same-base `Scale` arithmetic exact. Cross-base
+  `milli` on unity renders `10^-5`, because v2.4.2 made same-base `Scale`
+  arithmetic exact. Cross-base
   compositions cannot be represented exactly and render no symbol, as before.
   The exactness test compares on the float side, since `Exponent.evaluated`
   is an exact `int` for large powers and `10**24 != 1e24`.
@@ -232,7 +261,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `<50 c> * 2.0` printed `<100.0>`.
 
   No existing test changed. `tests/ucon/core/test_unity_scale_rendering.py`
-  adds 228, including a structural guard asserting that `_absorbed_scale` is
+  adds 273, including a structural guard asserting that `_absorbed_scale` is
   named by exactly `__init__`, `_carry_absorbed` and `shorthand`, so a later
   change cannot quietly route a rendering-only field into a value path.
 

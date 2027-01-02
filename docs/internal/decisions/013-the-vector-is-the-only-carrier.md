@@ -545,9 +545,10 @@ Both halves were wrong, and the example is the tell.
 
 A bare `UnitFactor` renders the scale correctly. `UnitFactor.shorthand`
 prepends the prefix to the unit's own shorthand, and the unity's shorthand is
-empty, so the prefix is all that remains: `<50.0 10^-4>`, and `<50.0 c>` for
-a named prefix. The empty shorthand is what makes this *work*, not what
-breaks it.
+empty, so the prefix is all that remains: `<50.0 10^-4>`, and `<50.0 10^-2>`
+for a named prefix, which renders as its power rather than as a bare `c`
+because a standalone prefix is not a unit symbol. The empty shorthand is
+what makes this *work*, not what breaks it.
 
 The scale was lost one layer up, in `UnitProduct`, and for an unrelated
 reason: construction absorbs every unity factor into `canonical_scale`,
